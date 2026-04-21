@@ -1,8 +1,12 @@
 import { EVENTS } from '../utils/eventBus.js'
 import { DEPTH_HUD } from '../utils/depth.js'
 
-const BAR_WIDTH = 200
-const BAR_HEIGHT = 20
+const HEARTS_TOTAL = 5
+const HEART_X = 20
+const HEART_Y = 20
+const HEART_SPACING = 34
+const HEART_SCALE = 1
+const EMPTY_ALPHA = 0.22
 
 export default class HUD {
   constructor(scene, player) {
@@ -10,18 +14,10 @@ export default class HUD {
     this.player = player
     this.kills = 0
 
-    const heart = scene.add.rectangle(20, 20, 24, 24, 0xff4b6e).setOrigin(0, 0)
-    const bg = scene.add.rectangle(56, 22, BAR_WIDTH, BAR_HEIGHT, 0x2f2f44).setOrigin(0, 0)
-    const border = scene.add
-      .rectangle(56, 22, BAR_WIDTH, BAR_HEIGHT)
-      .setOrigin(0, 0)
-      .setStrokeStyle(2, 0xecece4)
-    this.fill = scene.add
-      .rectangle(56, 22, BAR_WIDTH, BAR_HEIGHT, 0xff4b6e)
-      .setOrigin(0, 0)
+    this.hearts = this._buildHearts()
 
     this.hpText = scene.add
-      .text(268, 18, `${player.hp}/${player.maxHp}`, {
+      .text(HEART_X + HEARTS_TOTAL * HEART_SPACING + 8, HEART_Y + 2, `${player.hp}`, {
         fontFamily: 'monospace',
         fontSize: '20px',
         color: '#ffffff',
@@ -53,19 +49,14 @@ export default class HUD {
       .setOrigin(0.5, 0.5)
       .setAlpha(0)
 
-    ;[
-      heart,
-      bg,
-      border,
-      this.fill,
-      this.hpText,
-      this.waveText,
-      this.killsText,
-      this.milestoneText,
-    ].forEach((el) => {
-      el.setScrollFactor(0)
-      el.setDepth(DEPTH_HUD)
-    })
+    ;[...this.hearts, this.hpText, this.waveText, this.killsText, this.milestoneText].forEach(
+      (el) => {
+        el.setScrollFactor(0)
+        el.setDepth(DEPTH_HUD)
+      },
+    )
+
+    this._refreshHearts(player.hp)
 
     scene.events.on(EVENTS.PLAYER_TOOK_DAMAGE, this._onDamage, this)
     scene.events.on(EVENTS.WAVE_STARTED, this._onWaveStarted, this)
@@ -77,15 +68,37 @@ export default class HUD {
     })
   }
 
+  _buildHearts() {
+    const hearts = []
+    const useSprite = this.scene.textures.exists('hud_heart')
+    for (let i = 0; i < HEARTS_TOTAL; i++) {
+      const x = HEART_X + i * HEART_SPACING
+      const obj = useSprite
+        ? this.scene.add.image(x, HEART_Y, 'hud_heart').setOrigin(0, 0).setScale(HEART_SCALE)
+        : this.scene.add.rectangle(x, HEART_Y, 28, 28, 0xff4b6e).setOrigin(0, 0)
+      hearts.push(obj)
+    }
+    return hearts
+  }
+
+  _refreshHearts(hp) {
+    const perHeart = this.player.maxHp / HEARTS_TOTAL
+    this.hearts.forEach((heart, i) => {
+      const threshold = (i + 1) * perHeart
+      const isFull = hp >= threshold
+      const isPartial = !isFull && hp > i * perHeart
+      heart.setAlpha(isFull ? 1 : isPartial ? 0.6 : EMPTY_ALPHA)
+    })
+  }
+
   _onDamage({ hp }) {
-    const targetWidth = BAR_WIDTH * (hp / this.player.maxHp)
+    this._refreshHearts(Math.max(0, hp))
+    this.hpText.setText(`${Math.max(0, hp)}`)
     this.scene.tweens.add({
-      targets: this.fill,
-      width: Math.max(0, targetWidth),
-      duration: 200,
-      onUpdate: () => {
-        this.hpText.setText(`${Math.max(0, hp)}/${this.player.maxHp}`)
-      },
+      targets: this.hearts,
+      scale: { from: HEART_SCALE * 1.25, to: HEART_SCALE },
+      duration: 120,
+      ease: 'Quad.easeOut',
     })
   }
 

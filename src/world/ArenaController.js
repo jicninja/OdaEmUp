@@ -82,14 +82,20 @@ export default class ArenaController {
       this.arrow = null
     }
 
-    this.arrow = this.scene.add
-      .text(ARROW_X, ARROW_Y, '\u2192 GO', {
-        fontSize: '32px',
-        color: '#ffe800',
-      })
-      .setOrigin(0.5)
-      .setDepth(9000)
-      .setScrollFactor(0)
+    this.arrow = this.scene.textures.exists('arrow_next')
+      ? this.scene.add
+          .image(ARROW_X, ARROW_Y, 'arrow_next')
+          .setOrigin(0.5)
+          .setDepth(9000)
+          .setScrollFactor(0)
+      : this.scene.add
+          .text(ARROW_X, ARROW_Y, '\u2192 GO', {
+            fontSize: '32px',
+            color: '#ffe800',
+          })
+          .setOrigin(0.5)
+          .setDepth(9000)
+          .setScrollFactor(0)
 
     this.arrowTween = this.scene.tweens.add({
       targets: this.arrow,

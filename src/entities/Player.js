@@ -19,6 +19,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.facing = 1
     this.frozen = false
     this.iframes = false
+    this._nextDustAt = 0
 
     this._playAnim('idle', true)
   }
@@ -54,6 +55,8 @@ export default class Player extends Phaser.GameObjects.Sprite {
         this.state = 'IDLE'
         this._playAnim('idle', true)
       }
+
+      if (moving) this._maybeSpawnDust()
     }
 
     if (input.isAttackJustDown()) {
@@ -153,6 +156,17 @@ export default class Player extends Phaser.GameObjects.Sprite {
         this.scene?.events.emit(EVENTS.PLAYER_DIED, {})
       })
     }
+  }
+
+  _maybeSpawnDust() {
+    if (typeof this.scene.spawnFx !== 'function') return
+    const now = this.scene.time.now
+    if (now < this._nextDustAt) return
+    this._nextDustAt = now + 260
+    this.scene.spawnFx('fx-dust', this.x - this.facing * 24, this.y + 18, {
+      scale: 0.85,
+      alpha: 0.75,
+    })
   }
 
   _playAnim(stateKey, ignoreIfPlaying) {

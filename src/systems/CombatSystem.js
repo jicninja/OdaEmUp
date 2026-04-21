@@ -129,6 +129,10 @@ export default class CombatSystem {
       y: enemy.y,
     })
 
+    if (typeof this.scene.spawnFx === 'function') {
+      this.scene.spawnFx('fx-hit-spark', enemy.x, enemy.y - 24, { scale: 1 })
+    }
+
     this._applyHitstop(attacker)
     this._applyHitstop(enemy)
 

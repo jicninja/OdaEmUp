@@ -30,6 +30,7 @@ export default class GameScene extends Phaser.Scene {
     makeAllPlayerPlaceholders(this)
     makeAllEnemyPlaceholders(this)
     this._createPlayerAnims()
+    this._createFxAnims()
 
     // Background parallax (initial arena matches MILESTONES[0].bgKey).
     this.parallax = new Parallax(this, 'arena_alley')
@@ -107,5 +108,32 @@ export default class GameScene extends Phaser.Scene {
         repeat: d.repeat,
       })
     })
+  }
+
+  _createFxAnims() {
+    const defs = [
+      { key: 'fx-hit-spark', sheet: 'hit_spark', end: 3, frameRate: 30 },
+      { key: 'fx-dust', sheet: 'dust', end: 2, frameRate: 16 },
+    ]
+    defs.forEach((d) => {
+      if (this.anims.exists(d.key)) return
+      if (!this.textures.exists(d.sheet)) return
+      this.anims.create({
+        key: d.key,
+        frames: this.anims.generateFrameNumbers(d.sheet, { start: 0, end: d.end }),
+        frameRate: d.frameRate,
+        repeat: 0,
+      })
+    })
+  }
+
+  spawnFx(animKey, x, y, { scale = 1, depth = null, alpha = 1 } = {}) {
+    if (!this.anims.exists(animKey)) return null
+    const fx = this.add.sprite(x, y, this.anims.get(animKey).frames[0].textureKey)
+    fx.setScale(scale).setAlpha(alpha)
+    fx.setDepth(depth ?? y + 1)
+    fx.once('animationcomplete', () => fx.destroy())
+    fx.play(animKey)
+    return fx
   }
 }
