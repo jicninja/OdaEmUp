@@ -136,7 +136,11 @@ export default class CombatSystem {
     })
 
     if (typeof this.scene.spawnFx === 'function') {
-      this.scene.spawnFx('fx-hit-spark', enemy.x, enemy.y - 24, { scale: 1 })
+      // Y offset chosen to land mid-torso. The player-sheet origin puts
+      // world-y at the shadow/ground line (~pixel 230 of the 256 frame), so
+      // the drawn body sits ~30–190 px above world-y. Hip is ~y-80, torso
+      // center ~y-110. Matches the convention the dust FX uses (y-70 = feet).
+      this.scene.spawnFx('fx-hit-spark', enemy.x, enemy.y - 110, { scale: 1 })
     }
 
     this._applyHitstop(attacker)
