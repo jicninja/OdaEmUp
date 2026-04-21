@@ -153,7 +153,13 @@ export default class WaveManager {
   _onEnemyKilled() {
     if (!this.waveActive) return
     this.killedThisWave += 1
-    const aliveCount = this.scene.enemies ? this.scene.enemies.countActive(true) : 0
+    // Enemy._die() emits ENEMY_KILLED synchronously but the sprite stays
+    // `active` for DEATH_FADE_MS while the alpha tween runs, so countActive
+    // still includes the one that just died. Subtract it so the last kill of
+    // the wave actually triggers _clearWave().
+    const aliveCount = this.scene.enemies
+      ? Math.max(0, this.scene.enemies.countActive(true) - 1)
+      : 0
     if (this.pendingSpawns === 0 && aliveCount === 0) {
       this._clearWave()
     }
