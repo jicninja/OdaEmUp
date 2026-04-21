@@ -203,9 +203,9 @@ Runner y Tank **no tienen assets propios**: reusan los sheets del Player vía `s
 ### 11.2 Fondo / escenario
 | Asset | Dim | Tileable | Parallax | Normal map |
 |-------|-----|----------|----------|------------|
-| `bg_far` | 1280×720 (cielo + skyline) | X | ×0.2 | No |
-| `bg_near` | 1280×720 (edificios cercanos, alpha arriba) | X | ×0.6 | Opcional |
-| `ground` | 1280×360 (gradiente perspectiva pintado) | X | ×1.0 | Opcional |
+| `bg_far` | 1280×460 (cielo + skyline, cubre `y = 0..460`) | X | ×0.2 | No |
+| `bg_near` | 1280×300 (edificios cercanos, alpha arriba, cubre `y ≈ 140..440`) | X | ×0.5 | Opcional |
+| `ground` | 1280×280 (piso caminable + ground strip, cubre `y = 440..720`) | X | ×1.0 | Opcional |
 
 ### 11.3 FX
 | Asset | Dim | Frames | Uso |
@@ -216,8 +216,8 @@ Runner y Tank **no tienen assets propios**: reusan los sheets del Player vía `s
 ### 11.4 UI
 | Asset | Dim | Frames | Uso |
 |-------|-----|--------|-----|
-| `hud_heart` | 40×40 | 1 | Icono HP |
-| `arrow_next` | 48×48 | 1 | Indicador de próxima zona |
+| `hud_heart` | 28×28 | 1 | Icono HP (junto a la barra HP 180×24, ver spec 07 §3) |
+| `arrow_next` | 64×64 | 1 | Indicador de próxima zona (opacity tween en spec 04) |
 
 ### 11.5 Shadows (generadas en código)
 No son assets. Se crean con `scene.add.ellipse(x, y, w, h, 0x000000, 0.4)` y se mueven con la entidad (dimensiones en §8).

@@ -3,6 +3,8 @@
 ## 1. Propósito
 Define el personaje controlable del jugador: stats, estados, controles, ataque, daño recibido, muerte y feedback. Única entidad jugable del MVP.
 
+**Nota sobre arte:** el arte actual del player es provisional — se trata de una **criatura mutante** renderizada 3D→sprite. La narrativa "young male brawler" queda como hipótesis a confirmar en G3; la identidad visual/narrativa definitiva se decide post-G3. El canvas del juego es **1280×720 nativo** (sin zoom ×4).
+
 ## 2. Stats base (valores iniciales, tuneables)
 
 | Stat | Valor | Unidad | Nota |
@@ -15,12 +17,25 @@ Define el personaje controlable del jugador: stats, estados, controles, ataque, 
 | Rango de ataque | 24 | px | Extensión horizontal del hitbox desde el frente del sprite |
 | Ancho del hitbox de ataque | 24 | px | Dimensión X |
 | Alto del hitbox de ataque | 32 | px | Dimensión Y (tolera diferencia de Z) |
-| Cooldown de ataque | 0 | ms | Sin cooldown duro; el ataque dura 300ms total y bloquea re-input hasta terminar |
+| Cooldown de ataque | 0 | ms | Sin cooldown duro; el ataque dura 582 ms total y bloquea re-input hasta terminar |
 | i-frames tras daño | 600 | ms | Invulnerabilidad temporal |
 | Knockback al recibir daño | 20 | px | Desplazamiento instantáneo en dirección opuesta al atacante |
 | Fricción / deceleración | Inmediata | — | Sin inercia: soltar tecla = 0 velocidad |
 
 **Tolerancia Z para combate:** para que un golpe conecte, la diferencia `|player.y - enemy.y|` debe ser ≤ 12 px. Esto obliga a alinear Z antes de golpear.
+
+### Spritesheets y animaciones
+
+El player usa 4 spritesheets provisionales (criatura mutante, render 3D→sprite):
+
+| Key | Dimensiones hoja | Frames usables | Grid | FPS | Loop |
+|-----|-----------------|----------------|------|-----|------|
+| `player_idle` | 1536×1536 RGBA | 35 (celda 36 vacía) | 6×6, cell 256×256 | 12 | Sí |
+| `player_walk` | 1536×1536 RGBA | 35 (celda 36 vacía) | 6×6, cell 256×256 | 24 | Sí |
+| `player_attack` | 1536×1536 RGBA | 35 (celda 36 vacía) | 6×6, cell 256×256 | 60 | No |
+| `player_death` | 1536×1536 RGBA | 35 (celda 36 vacía) | 6×6, cell 256×256 | 24 | No |
+
+Carga estándar en Phaser: `generateFrameNumbers(key, { start: 0, end: 34 })`. **No existe `player_hurt`**: el estado HURT reutiliza `player_idle`/`player_walk` con tint (ver §5 y §7).
 
 ## 3. Estados (state machine)
 
@@ -56,8 +71,20 @@ Reglas de transición:
 - **IDLE/WALK → ATTACK**: input de ataque. Ignora input direccional durante ATTACK.
 - **ATTACK → IDLE/WALK**: al terminar la animación de ataque (frame final).
 - *** → HURT**: recibe daño fuera de i-frames. Interrumpe ATTACK y WALK.
-- **HURT → IDLE**: al finalizar i-frames.
+- **HURT → IDLE/WALK**: al finalizar i-frames, según haya input direccional o no.
 - *** → DEATH**: HP ≤ 0. Bloquea todo input.
+
+### Estado HURT (sin animación dedicada)
+
+El set de spritesheets **no incluye `player_hurt`**. El estado HURT se expresa con feedback no-animado:
+
+1. **Tint intermitente**: `setTintFill(TINT_HURT)` (ver `src/config/graphics.js`, constante `TINT_HURT=0xff0000`) alternando con `setTintFill(TINT_I_FRAMES)` (`TINT_I_FRAMES=0xffffff`) cada ~100 ms durante los i-frames (600 ms).
+2. **Hitstop**: 100 ms de pausa (scale de tiempo 0 o `anims.pause()`) al entrar en HURT, para dar peso al impacto.
+3. **Knockback**: 20 px en dirección opuesta al atacante, aplicado durante el hitstop / primeros frames de i-frames.
+4. **Animación base**: el sprite sigue mostrando `player_idle` o `player_walk` (según input al salir del hitstop); no hay frames específicos de daño.
+5. Al finalizar i-frames (600 ms), limpia el tint (`clearTint()`) y transiciona a IDLE o WALK según input direccional actual.
+
+Las constantes `TINT_HURT` y `TINT_I_FRAMES` se definen en `src/config/graphics.js` (fuera de este spec); este doc las referencia por nombre, no por valor hex.
 
 ## 4. Controles
 
@@ -78,18 +105,25 @@ Reglas de transición:
 
 - Vector de input: `(x, y)` normalizado a magnitud 1 si es diagonal (evita que diagonal sea más rápida).
 - Posición nueva: `pos += inputNormalized * speedVec * dt`, donde `speedVec = (velX, velY)` con los valores de §2.
-- **Clamp vertical**: `y` se limita a `[yMin, yMax]` de la zona caminable (spec 05 §6: `yMin=170`, `yMax=250`).
+- **Clamp vertical**: `y` se limita a `[yMin, yMax]` de la zona caminable (spec 05 §6: `yMin=440`, `yMax=700`, canvas 1280×720 nativo).
 - **Clamp horizontal**: sin clamp duro; la cámara se encarga de mantener al jugador visible (ver spec 04).
 - **Facing (dirección visual)**: el sprite mira hacia donde fue el último input horizontal (no cambia con input solo vertical). Se implementa con `setFlipX(true/false)`.
 
 ## 6. Ataque
 
-### Timing (total 300ms)
-| Fase | Duración | Hitbox activo | Descripción |
-|------|----------|---------------|-------------|
-| Windup | 100 ms | No | Anticipación visual (frame 0 del spritesheet `player_attack`) |
-| Active | 80 ms | **Sí** | Frame 1: puño extendido, hitbox generado |
-| Recovery | 120 ms | No | Frame 2: retirando, input bloqueado |
+### Timing (total 582 ms @ 60 fps)
+
+La animación `player_attack` corre a 60 fps, one-shot, sobre los 35 frames del spritesheet. Los rangos de subframes definen las fases:
+
+| Fase | Frames | Duración | Hitbox activo | Descripción |
+|------|--------|----------|---------------|-------------|
+| Windup | 0–9 (10 frames) | 166 ms | No | Anticipación: el player carga el golpe. Input direccional ignorado. |
+| Active | 10–17 (8 frames) | 133 ms | **Sí** | Golpe conectando: hitbox vivo durante toda la fase. |
+| Recovery | 18–34 (17 frames) | 283 ms | No | Retirada del golpe, input bloqueado hasta el último frame. |
+
+Total: 10+8+17 = 35 frames · (1000/60) ≈ **582 ms**.
+
+El hitbox de ataque se crea al entrar a Active (frame 10) y se destruye al entrar a Recovery (frame 18), durando **133 ms** (antes eran 80 ms). Los parámetros de daño, rango y AoE no cambian.
 
 ### Hitbox
 - Es una zona de colisión **no sólida** (solo overlap), creada al entrar en Active y destruida al salir.
@@ -112,13 +146,14 @@ Reglas de transición:
 
 Cuando un enemigo con hitbox activa golpea al jugador y el jugador no está en i-frames ni DEATH:
 1. `hp -= damage_del_enemigo` (ver spec 02).
-2. Transición a HURT.
-3. Aplica knockback de 20 px en dirección opuesta al atacante (vector normalizado desde enemigo a jugador).
-4. Activa i-frames (600 ms).
-5. Efecto visual: sprite parpadea alternando tint blanco/normal cada 100 ms durante los i-frames.
-6. SFX: `player_hurt.wav`.
-7. Screen shake leve: 120ms, intensidad 0.003 (Phaser `camera.shake`).
-8. Al terminar los i-frames (independiente de la duración de la animación HURT), vuelve a IDLE si `hp > 0`.
+2. Transición a HURT (sin animación dedicada — ver §3).
+3. **Hitstop** de 100 ms (pausa el update de animación del player y, opcionalmente, del atacante).
+4. Aplica knockback de 20 px en dirección opuesta al atacante (vector normalizado desde enemigo a jugador).
+5. Activa i-frames (600 ms).
+6. Efecto visual: `setTintFill(TINT_HURT)` alternando con `setTintFill(TINT_I_FRAMES)` cada ~100 ms durante los i-frames. Constantes en `src/config/graphics.js`.
+7. SFX: `player_hurt.wav`.
+8. Screen shake leve: 120 ms, intensidad 0.003 (Phaser `camera.shake`).
+9. Al terminar los i-frames, `clearTint()` y transiciona a IDLE o WALK según input direccional si `hp > 0`.
 
 **Durante i-frames:** el jugador puede moverse y atacar normalmente. Solo no recibe daño.
 
@@ -127,7 +162,7 @@ Cuando un enemigo con hitbox activa golpea al jugador y el jugador no está en i
 Al llegar a `hp ≤ 0`:
 1. Transición inmediata a DEATH.
 2. Input bloqueado.
-3. Reproduce animación `player_death` (one-shot, 4 frames a 8 fps = 500ms).
+3. Reproduce animación `player_death` (one-shot, 35 frames a 24 fps ≈ 1458 ms).
 4. SFX: `player_hurt.wav` con pitch bajo o `death.wav` si existe.
 5. Al terminar la animación, esperar 800ms y emitir evento `'player-died'`.
 6. `GameScene` escucha el evento y hace fade-out a `GameOverScene`.
@@ -136,18 +171,18 @@ Al llegar a `hp ≤ 0`:
 
 | Estado | Sprite/anim | SFX trigger | Extras |
 |--------|-------------|-------------|--------|
-| IDLE | `player-idle` loop | — | Sombra visible |
-| WALK | `player-walk` loop | Partícula `dust` cada 300ms bajo los pies | Sombra visible |
-| ATTACK | `player-attack` one-shot | `swing` al entrar Active; `hit` al conectar | — |
-| HURT | `player-hurt` corto + flash | `player_hurt` | Screen shake |
-| DEATH | `player-death` one-shot | `death` | Sombra desaparece al tocar suelo |
+| IDLE | `player_idle` loop @ 12 fps | — | Sombra visible |
+| WALK | `player_walk` loop @ 24 fps | Partícula `dust` cada 300ms bajo los pies | Sombra visible |
+| ATTACK | `player_attack` one-shot @ 60 fps (582 ms) | `swing` al entrar Active; `hit` al conectar | — |
+| HURT | **Sin animación propia**: `player_idle`/`player_walk` + tint `TINT_HURT`/`TINT_I_FRAMES` alternante + hitstop 100 ms | `player_hurt` | Screen shake, knockback 20 px |
+| DEATH | `player_death` one-shot @ 24 fps (≈1458 ms) | `death` | Sombra desaparece al tocar suelo |
 
 ## 10. Integración con el resto del juego
 
 - **Sprite**: creado en `GameScene.create()` con clase `Player` (archivo `src/entities/Player.js`).
 - **Grupo**: el jugador no pertenece a un grupo (es único); los enemigos colisionan contra referencia directa.
-- **Depth sorting**: `player.depth = player.y` en cada update para que la clasificación Z funcione con enemigos.
-- **Escala-por-Y**: aplicar fórmula de spec 05 §6 en `update()`:
+- **Depth sorting**: `player.depth = player.y` en cada update para que la clasificación Z funcione con enemigos (ver spec 05 §10 y mantenido en este spec).
+- **Escala-por-Y**: aplicar fórmula de spec 05 §6 en `update()` con los límites actuales (`yMin=440`, `yMax=700`):
   ```
   scale = 0.85 + (player.y - yMin) / (yMax - yMin) * 0.15
   ```
@@ -162,7 +197,7 @@ Al llegar a `hp ≤ 0`:
 ## 11. Criterios de aceptación
 - [ ] Se puede mover en 8 direcciones dentro de la franja caminable.
 - [ ] Soltar la tecla detiene el movimiento inmediatamente.
-- [ ] Ataque dispara animación completa de 300ms y no se puede spamear cancelando.
+- [ ] Ataque dispara animación completa de 582 ms (windup 166 / active 133 / recovery 283) y no se puede spamear cancelando.
 - [ ] El hitbox de ataque conecta solo con enemigos alineados en Z (tolerancia 12px).
 - [ ] Un ataque no puede golpear dos veces al mismo enemigo.
 - [ ] Al recibir daño hay knockback, flash, screen shake e i-frames funcionales.

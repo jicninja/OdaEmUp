@@ -29,6 +29,9 @@ Antes de disparar la primera ola de M1, el director debe confirmar:
 - [ ] `specs/00-overview.md` y `specs/08-project-structure.md` leídos al menos una vez.
 - [ ] `plans/00-overview.md` § "Estrategia de ejecución con subagentes" leído.
 - [ ] El humano supervisor está disponible para aprobar el gate post-M3.
+- [ ] **Canvas nuevo 1280×720 confirmado en spec 08 §5.3 `GAME_CONFIG`. FIT + CENTER_BOTH, sin zoom.**
+- [ ] **Arte Player provisional ya en `/assets/` (`player_idle.png`, `player_walk.png`, `player_attack.png`, `player_death.png` — 4 sheets flat 1536×1536 RGBA, 256×256/frame, 35 frames totales). Preload los referencia desde M1 Ola 0; no requieren stubs procedurales.**
+- [ ] **Sprites restantes (backgrounds, FX, UI, Runner/Tank) siguen en modo stub procedural hasta M4. Runner/Tank en MVP reutilizan los sheets del Player vía tint+scale+timeScale; NO se producen sheets propios salvo decisión explícita post-G3/G4.**
 
 Si algo falla acá, se resuelve antes de despachar cualquier subagente.
 
@@ -62,8 +65,8 @@ Para cada milestone `Mn ∈ {1..5}`:
 |------|--------|--------------|----------|
 | **G1: Setup → Core** | Tras M1 | Director automático | `npm run dev` arranca, canvas visible, navegación Boot→Preload→Title→Game→GameOver funciona. Si sí → M2. |
 | **G2: Core → Fase A Complete** | Tras M2 | Director automático | Player se mueve 8 dirs, ataca, mata dummy, HUD muestra HP. Si sí → M3. |
-| **G3: Fase A Complete → Fase B Arte** | Tras M3 | **Humano (playtester)** | **CRÍTICO**: ¿el juego es divertido de jugar con placeholders? Si NO, iterar valores de combate/oleadas antes de invertir en arte. Si sí → M4. |
-| **G4: Fase B → Fase C HD-2D** | Tras M4 | Humano + director | ¿El juego se ve como SNES plano? ¿Paleta limpia? ¿60fps estables? Si sí → M5. |
+| **G3: Fase A Complete → Fase B Arte** | Tras M3 | **Humano (playtester)** | **CRÍTICO**: ¿el juego es divertido de jugar con placeholders? Si NO, iterar valores de combate/oleadas antes de invertir en arte. **Además, decisión sobre arte Player definitivo: mantener la criatura provisional ya entregada (y reescribir narrativa en spec 01 para alinear personaje) o reemplazar por Player humano (→ agrega ~10 h a M4 produciendo 4 sheets nuevos).** Si sí → M4. |
+| **G4: Fase B → Fase C HD-2D** | Tras M4 | Humano + director | ¿El juego se ve como SNES plano? ¿Paleta limpia? ¿60fps estables? **¿Runner y Tank visualmente distinguibles del Player a simple vista en juego usando solo tint+scale+timeScale, o hay que producir sheets `tank_*`/`runner_*` propios?** Si sí → M5. |
 | **G5: Cierre MVP** | Tras M5 | Humano | ¿Se ve HD-2D tipo Octopath? ¿Toggle F1 funciona? ¿60fps con 8+ enemigos? Si sí → MVP cerrado. |
 
 **G3 es el gate más importante.** M4 implica horas de generación de arte IA; hacerlo sobre un gameplay no validado es el riesgo #1 del proyecto. Política: **ningún asset de M4 se produce hasta que G3 esté verde**.
@@ -98,13 +101,15 @@ Referencia rápida de las olas de cada milestone. Detalle en el §9 de cada plan
 - Ola 5: HUD WAVE+KILLS + PauseOverlay + TitleScene + GameOverScene. **Paralelo, 4 workers.**
 - Ola 6: wiring `GameScene` + leak test + polish. **Secuencial.** → **G3 (humano)**.
 
-### M4 — Fase B Arte + SFX (6 olas, ~6–8 h wall-clock)
+### M4 — Fase B Arte + SFX (6 olas, ~10–14 h wall-clock)
 - Ola 1: docs pipeline + manifest. **Secuencial, 1 worker.**
-- Ola 2: producción de arte (Player → ground → bg → Runner → Tank → FX/UI). **Paralelo, hasta 6 flujos IA.**
+- Ola 2: producción de arte (ground → bg → FX/UI; **Player provisional ya entregado**; Runner/Tank reutilizan sheets del Player con tint+scale+timeScale). **Paralelo, hasta 4 flujos IA.**
 - Ola 3: SFX WAV (concurrente con Ola 2). **1 flujo IA o humano.**
 - Ola 4: PreloadScene + AudioManager real. **Paralelo, 2 workers.**
-- Ola 5: animaciones Player/Runner/Tank + wire-up FX. **Secuencial, 1 worker.**
+- Ola 5: animaciones Player/Runner/Tank + wire-up FX + **normal maps de los 4 sheets Player (35 frames totales)**. **Secuencial, 1 worker.**
 - Ola 6: playtest + bundle check. → **G4**.
+
+> Nota M4: la estimación subió de 6–8 h a 10–14 h. El arte Player provisional ya entregado reduce el scope de producción (no hay que generar Player desde cero), pero la densidad de **35 frames × 4 sheets en producción de normal maps** + el posible reemplazo del Player humano post-G3 agrega horas netas. Si G3 decide reemplazar Player → sumar ~10 h adicionales solo en Ola 2.
 
 ### M5 — Fase C HD-2D (5 olas, ~8–10 h wall-clock)
 - Ola 1: toggle `hdPass`. **Secuencial, 1 worker.**
@@ -201,11 +206,13 @@ Asumiendo paralelización dentro de cada ola y un humano disponible para gates:
 | M1 Setup | 6–10 h | **1–2 h** | G1 automático |
 | M2 Core | 12–16 h | **6–8 h** | G2 automático |
 | M3 Fase A Complete | 16–18 h | **10–12 h** | **G3 humano (playtest)** |
-| M4 Fase B Arte+SFX | 12–15 h | **6–8 h** (cuello: IA iteration) | G4 humano |
+| M4 Fase B Arte+SFX | 16–21 h | **10–14 h** (cuello: normal maps 35 frames × 4 sheets + eventual reemplazo Player) | G4 humano |
 | M5 Fase C HD-2D | 14–15 h | **8–10 h** (cuello: ajuste visual) | G5 cierre MVP |
-| **Total** | **60–74 h** | **~31–40 h wall-clock** | |
+| **Total** | **64–80 h** | **~35–46 h wall-clock** | |
 
-Tiempo real típico: **5–7 días hábiles** si hay una persona dedicada. **2–3 semanas** a tiempo parcial.
+Tiempo real típico: **6–8 días hábiles** si hay una persona dedicada. **2–3 semanas** a tiempo parcial.
+
+> El ajuste sobre la estimación previa se concentra en M4: el arte Player provisional ya entregado (4 sheets flat 1536² RGBA, 35 frames) baja el costo de producción inicial pero sube el costo de normal maps y deja abierto el riesgo de reemplazo del Player definitivo en G3.
 
 ---
 
@@ -245,7 +252,7 @@ El MVP se declara cerrado cuando todos estos son verdaderos:
 - [ ] G1 a G5 pasaron (incluidos los 3 gates humanos).
 - [ ] Criterios de aceptación §5 de M1 a M5 están tildados en verde.
 - [ ] El juego corre a 60fps estables en un laptop modesto (Intel UHD) con 8+ enemigos simultáneos.
-- [ ] `npm run build` genera bundle < 1.5 MB JS/CSS, assets < 5 MB.
+- [ ] `npm run build` genera bundle **< 1.5 MB** JS/CSS, assets **< 10 MB** totales. (Justificación: 4 sheets Player 1536² RGBA ≈ 160 KB × 4 + normal maps ≈ 2.5 MB + backgrounds + SFX + música opcional fácil suman 4–8 MB.)
 - [ ] Playtester humano confirma "esto se siente como un beat'em up tipo Double Dragon en HD-2D".
 
 Si alguno falla, NO se llama MVP cerrado. Se itera sobre el que falla o se declara explícitamente como scope-out documentado.
@@ -264,3 +271,14 @@ El overview lista ideas post-MVP (combos, boss, gamepad, CRT shader, etc.). Este
 - Plans overview: [plans/00-overview.md](00-overview.md)
 - Milestones: [01](01-milestone-1-setup.md) · [02](02-milestone-2-fase-a-core.md) · [03](03-milestone-3-fase-a-complete.md) · [04](04-milestone-4-fase-b-arte-sfx.md) · [05](05-milestone-5-fase-c-hd2d.md)
 - Cada plan tiene su §9 "Ejecución con subagentes" con el detalle de olas.
+
+> **Anclas del baseline post-pivot**: `specs/05-graphics.md` (baseline HD, dimensiones 256×256/frame, paleta, normal maps) y `specs/08-project-structure.md` (canvas 1280×720, `GAME_CONFIG`, manifest de assets). Todos los demás specs (01 narrativa/personaje, 02 combate, 03 input, 04 enemigos, 07 escenas) se alinean a estos dos. Si hay conflicto entre specs, 05 y 08 mandan.
+
+---
+
+## 14. Estado actual y próximos pasos
+
+- Specs (01, 02, 03, 04, 05, 07, 08) y planes (M4 Fase B, M5 Fase C) **reescritos post-pivot** a canvas 1280×720 + arte Player provisional + budgets HD. Spec 05 y spec 08 ya cerrados; el resto en paralelo.
+- **Arte Player provisional ya en `/assets/`**: 4 sheets flat 1536×1536 RGBA, 256×256/frame, 35 frames totales (`player_idle.png`, `player_walk.png`, `player_attack.png`, `player_death.png`). Decisión de mantener/reemplazar → G3.
+- Runner y Tank en MVP **reutilizan** los sheets del Player (tint + scale + timeScale). Decisión de producir `tank_*`/`runner_*` propios → G4.
+- **Próximo paso**: M1 Ola 0 — inicialización de Phaser + Vite + stubs de las 5 escenas, respetando canvas 1280×720 y precarga de los 4 sheets Player reales desde Preload.

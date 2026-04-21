@@ -211,8 +211,8 @@ export const ASSET_MANIFEST = {
     { key: 'player_attack', path: 'player_attack.png', frameWidth: 256, frameHeight: 256 },
     { key: 'player_death',  path: 'player_death.png',  frameWidth: 256, frameHeight: 256 },
     // FX
-    { key: 'hit_spark', path: 'hit_spark.png', frameWidth: 32, frameHeight: 32 },
-    { key: 'dust',      path: 'dust.png',      frameWidth: 32, frameHeight: 32 },
+    { key: 'hit_spark', path: 'hit_spark.png', frameWidth: 96, frameHeight: 96 },
+    { key: 'dust',      path: 'dust.png',      frameWidth: 64, frameHeight: 64 },
   ],
   images: [
     { key: 'bg_far',     path: 'bg_far.png' },
