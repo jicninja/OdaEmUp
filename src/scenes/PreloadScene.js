@@ -37,17 +37,30 @@ export default class PreloadScene extends Phaser.Scene {
       fill.destroy()
     })
 
+    const missing = []
+    this.load.on('loaderror', (file) => {
+      missing.push(file.key)
+      console.warn(`[Preload] asset faltante: ${file.key} (${file.src})`)
+    })
+    this.load.on('complete', () => {
+      if (missing.length > 0) {
+        console.warn(
+          `[Preload] ${missing.length} assets faltantes tolerados: ${missing.join(', ')}`,
+        )
+      }
+    })
+
     ASSET_MANIFEST.spritesheets.forEach((s) => {
-      this.load.spritesheet(s.key, s.url, {
+      this.load.spritesheet(s.key, s.path, {
         frameWidth: s.frameWidth,
         frameHeight: s.frameHeight,
       })
     })
     ASSET_MANIFEST.images.forEach((img) => {
-      this.load.image(img.key, img.url)
+      this.load.image(img.key, img.path)
     })
     ASSET_MANIFEST.audio.forEach((a) => {
-      this.load.audio(a.key, a.url)
+      this.load.audio(a.key, a.path)
     })
   }
 
