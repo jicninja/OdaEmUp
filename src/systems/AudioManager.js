@@ -8,6 +8,10 @@ export default class AudioManager {
     this._postUpdateHandler = () => {
       this._hitPlayedThisFrame = false
     }
+    this._bgm = null
+    this._onScenePause = () => this._bgm?.pause()
+    this._onSceneResume = () => this._bgm?.resume()
+    this._onSceneShutdown = () => this.destroy()
   }
 
   play(key, { volume = 0.4, pitchVariation = 0 } = {}) {
@@ -36,6 +40,18 @@ export default class AudioManager {
     on(EVENTS.PLAYER_DIED, () => this.play('game_over', { volume: 0.6 }))
 
     this.scene.events.on('postupdate', this._postUpdateHandler)
+
+    if (this.scene.cache.audio.has('bgm_main') && !this._bgm) {
+      this._bgm = this.scene.sound.add('bgm_main', { volume: 0.3, loop: true })
+      this._bgm.play()
+    }
+    this.scene.events.on('pause', this._onScenePause)
+    this.scene.events.on('resume', this._onSceneResume)
+    this.scene.events.once('shutdown', this._onSceneShutdown)
+    this.scene.events.once(EVENTS.PLAYER_DIED, () => {
+      this._bgm?.stop()
+    })
+
     return this
   }
 
@@ -45,5 +61,12 @@ export default class AudioManager {
     })
     this._listeners = []
     this.scene.events.off('postupdate', this._postUpdateHandler)
+    this.scene.events.off('pause', this._onScenePause)
+    this.scene.events.off('resume', this._onSceneResume)
+    if (this._bgm) {
+      this._bgm.stop()
+      this._bgm.destroy()
+      this._bgm = null
+    }
   }
 }

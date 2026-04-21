@@ -30,7 +30,7 @@ export const ASSET_MANIFEST = {
     { key: 'enemy_death', path: 'sfx/enemy_death.wav', optional: true },
     { key: 'wave_start', path: 'sfx/wave_start.wav', optional: true },
     { key: 'game_over', path: 'sfx/game_over.wav', optional: true },
-    { key: 'bgm_main', path: 'audio/bgm_main.ogg', optional: true },
+    { key: 'bgm_main', path: 'audio/bgm_main.wav', optional: true },
   ],
   fonts: [],
 }
