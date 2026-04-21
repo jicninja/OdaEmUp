@@ -113,7 +113,7 @@ export default class GameScene extends Phaser.Scene {
   _createFxAnims() {
     const defs = [
       { key: 'fx-hit-spark', sheet: 'hit_spark', end: 3, frameRate: 30 },
-      { key: 'fx-dust', sheet: 'dust', end: 2, frameRate: 16 },
+      { key: 'fx-dust', sheet: 'dust', end: 2, frameRate: 8 },
     ]
     defs.forEach((d) => {
       if (this.anims.exists(d.key)) return

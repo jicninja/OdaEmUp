@@ -64,10 +64,15 @@ export default class CombatSystem {
     player.takeDamage(hitbox.damage, attacker.x, attacker.y)
 
     this._applyHitstop(attacker)
-    this._applyHitstop(player)
+    this._applyHitstop(player, () => {
+      if (!player.active) return
+      if (player.state === 'DEATH' || player.hp <= 0) return
+      player.state = 'IDLE'
+      player._playAnim?.('idle', true)
+    })
   }
 
-  _applyHitstop(obj) {
+  _applyHitstop(obj, onResume) {
     if (!obj || obj.frozen) return
     obj.frozen = true
     const anims = obj.anims
@@ -102,6 +107,7 @@ export default class CombatSystem {
       pausedTweens.forEach((t) => {
         if (t && !t.isDestroyed?.()) t.resume()
       })
+      if (typeof onResume === 'function') onResume()
     })
   }
 

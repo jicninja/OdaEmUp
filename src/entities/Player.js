@@ -163,10 +163,23 @@ export default class Player extends Phaser.GameObjects.Sprite {
     const now = this.scene.time.now
     if (now < this._nextDustAt) return
     this._nextDustAt = now + 260
-    this.scene.spawnFx('fx-dust', this.x - this.facing * 24, this.y + 18, {
-      scale: 0.85,
-      alpha: 0.75,
+    const fx = this.scene.spawnFx('fx-dust', this.x - this.facing * 24, this.y - 70, {
+      scale: 2,
+      alpha: 0.85,
+      depth: this.y + 100,
     })
+    if (fx) {
+      fx.setFlipX(this.facing < 0)
+      this.scene.tweens.add({
+        targets: fx,
+        scaleX: 2,
+        scaleY: 2.4,
+        alpha: 0,
+        y: fx.y - 14,
+        duration: 360,
+        ease: 'Sine.easeOut',
+      })
+    }
   }
 
   _playAnim(stateKey, ignoreIfPlaying) {
