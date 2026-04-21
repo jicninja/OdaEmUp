@@ -1,0 +1,18 @@
+import Phaser from 'phaser'
+
+export const GAME_CONFIG = {
+  type: Phaser.WEBGL,
+  width: 1280,
+  height: 720,
+  backgroundColor: '#1a1a24',
+  pixelArt: true,
+  roundPixels: true,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  physics: {
+    default: 'arcade',
+    arcade: { gravity: { y: 0 }, debug: false },
+  },
+}

@@ -11,13 +11,13 @@ Define el personaje controlable del jugador: stats, estados, controles, ataque, 
 |------|-------|--------|------|
 | HP máximo | 100 | pts | |
 | HP inicial | 100 | pts | |
-| Velocidad horizontal | 80 | px/s | Movimiento X (izq/der) |
-| Velocidad vertical (Z) | 60 | px/s | Movimiento arriba/abajo en la franja caminable |
+| Velocidad horizontal | 220 | px/s | Movimiento X (izq/der) — tuneado post-G3 (previo: 80) |
+| Velocidad vertical (Z) | 165 | px/s | Movimiento arriba/abajo en la franja caminable — tuneado post-G3 (previo: 60) |
 | Daño por ataque | 15 | pts | Aplicado al enemigo en overlap válido |
 | Rango de ataque | 24 | px | Extensión horizontal del hitbox desde el frente del sprite |
 | Ancho del hitbox de ataque | 24 | px | Dimensión X |
 | Alto del hitbox de ataque | 32 | px | Dimensión Y (tolera diferencia de Z) |
-| Cooldown de ataque | 0 | ms | Sin cooldown duro; el ataque dura 582 ms total y bloquea re-input hasta terminar |
+| Cooldown de ataque | 0 | ms | Sin cooldown duro; el ataque dura ~416 ms total (timeScale 1.4 sobre la anim de 582 ms) y bloquea re-input hasta terminar |
 | i-frames tras daño | 600 | ms | Invulnerabilidad temporal |
 | Knockback al recibir daño | 20 | px | Desplazamiento instantáneo en dirección opuesta al atacante |
 | Fricción / deceleración | Inmediata | — | Sin inercia: soltar tecla = 0 velocidad |
@@ -98,7 +98,7 @@ Las constantes `TINT_HURT` y `TINT_I_FRAMES` se definen en `src/config/graphics.
 | Pausa | P | Esc |
 
 - Inputs diagonales permitidos (ej: W+D → arriba-derecha).
-- Mientras ATTACK está activo, inputs direccionales quedan descartados hasta terminar la animación.
+- Mientras ATTACK o HURT estén activos, inputs direccionales quedan descartados (el player queda plantado hasta terminar la animación o los i-frames).
 - Buffer de input: si el jugador pulsa ataque durante los últimos 80ms de la animación de ataque, se encadena un segundo ataque. **Fuera de MVP** (combo). Para MVP: sin buffer, un ataque a la vez.
 
 ## 5. Movimiento
@@ -108,22 +108,23 @@ Las constantes `TINT_HURT` y `TINT_I_FRAMES` se definen en `src/config/graphics.
 - **Clamp vertical**: `y` se limita a `[yMin, yMax]` de la zona caminable (spec 05 §6: `yMin=440`, `yMax=700`, canvas 1280×720 nativo).
 - **Clamp horizontal**: sin clamp duro; la cámara se encarga de mantener al jugador visible (ver spec 04).
 - **Facing (dirección visual)**: el sprite mira hacia donde fue el último input horizontal (no cambia con input solo vertical). Se implementa con `setFlipX(true/false)`.
+- **Pivote horizontal del frame**: el personaje dibujado no está centrado en el frame 256×256. Para que al girar (`flipX`) no salte visualmente, el origin.x se ajusta simétricamente usando `FRAME_PIVOT_X` (`src/config/graphics.js`): `setOrigin(flipped ? 1 - FRAME_PIVOT_X : FRAME_PIVOT_X, FRAME_PIVOT_Y)`. Valor actual: `FRAME_PIVOT_X = 0.65`, `FRAME_PIVOT_Y = 0.9` (pies cerca del borde inferior del frame).
 
 ## 6. Ataque
 
-### Timing (total 582 ms @ 60 fps)
+### Timing (total ~416 ms con timeScale 1.4)
 
-La animación `player_attack` corre a 60 fps, one-shot, sobre los 35 frames del spritesheet. Los rangos de subframes definen las fases:
+La animación `player_attack` base corre a 60 fps (582 ms). En runtime se aplica `anims.timeScale = 1.4` para agilizar el combate, escalando también los delays del hitbox. Fases resultantes:
 
-| Fase | Frames | Duración | Hitbox activo | Descripción |
-|------|--------|----------|---------------|-------------|
-| Windup | 0–9 (10 frames) | 166 ms | No | Anticipación: el player carga el golpe. Input direccional ignorado. |
-| Active | 10–17 (8 frames) | 133 ms | **Sí** | Golpe conectando: hitbox vivo durante toda la fase. |
-| Recovery | 18–34 (17 frames) | 283 ms | No | Retirada del golpe, input bloqueado hasta el último frame. |
+| Fase | Frames | Duración base | Duración con ×1.4 | Hitbox activo | Descripción |
+|------|--------|---------------|-------------------|---------------|-------------|
+| Windup | 0–9 (10 frames) | 166 ms | ~119 ms | No | Anticipación: el player carga el golpe. Input direccional ignorado. |
+| Active | 10–17 (8 frames) | 133 ms | ~95 ms | **Sí** | Golpe conectando: hitbox vivo durante toda la fase. |
+| Recovery | 18–34 (17 frames) | 283 ms | ~202 ms | No | Retirada del golpe, input bloqueado hasta el último frame. |
 
-Total: 10+8+17 = 35 frames · (1000/60) ≈ **582 ms**.
+Total: 582 ms / 1.4 ≈ **416 ms**.
 
-El hitbox de ataque se crea al entrar a Active (frame 10) y se destruye al entrar a Recovery (frame 18), durando **133 ms** (antes eran 80 ms). Los parámetros de daño, rango y AoE no cambian.
+El hitbox de ataque se crea al entrar a Active y se destruye al entrar a Recovery (~95 ms con el timeScale). Los parámetros de daño, rango y AoE no cambian.
 
 ### Hitbox
 - Es una zona de colisión **no sólida** (solo overlap), creada al entrar en Active y destruida al salir.
@@ -197,7 +198,7 @@ Al llegar a `hp ≤ 0`:
 ## 11. Criterios de aceptación
 - [ ] Se puede mover en 8 direcciones dentro de la franja caminable.
 - [ ] Soltar la tecla detiene el movimiento inmediatamente.
-- [ ] Ataque dispara animación completa de 582 ms (windup 166 / active 133 / recovery 283) y no se puede spamear cancelando.
+- [ ] Ataque dispara animación completa de ~416 ms (582 ms base × 1/1.4 de timeScale; windup 119 / active 95 / recovery 202) y no se puede spamear cancelando.
 - [ ] El hitbox de ataque conecta solo con enemigos alineados en Z (tolerancia 12px).
 - [ ] Un ataque no puede golpear dos veces al mismo enemigo.
 - [ ] Al recibir daño hay knockback, flash, screen shake e i-frames funcionales.

@@ -282,6 +282,7 @@ Definidas una vez en `GameScene.create()`. Las mismas animaciones se usan para P
 - **Recovery**: frames 18–34 → 283 ms. Locked, sin daño.
 
 **Reuso con timeScale:**
+- Player: `sprite.anims.timeScale = 1.4` sobre `player-attack` → attack total ≈ 416 ms (tuneado post-G3 para agilizar el combate). Los delays del hitbox también se escalan 1.4× en runtime.
 - Runner: `sprite.anims.timeScale = 1.27` sobre `player-attack` → attack total ≈ 460 ms.
 - Tank: `sprite.anims.timeScale = 0.60` sobre `player-attack` → attack total ≈ 970 ms (con tell amarillo durante los primeros 450 ms).
 

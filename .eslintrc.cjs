@@ -1,0 +1,16 @@
+module.exports = {
+  root: true,
+  extends: ['eslint:recommended'],
+  env: {
+    browser: true,
+    es2022: true,
+    node: true,
+  },
+  parserOptions: {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+  },
+  rules: {
+    'no-unused-vars': ['error', { args: 'none' }],
+  },
+}

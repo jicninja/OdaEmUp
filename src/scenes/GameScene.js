@@ -1,0 +1,111 @@
+import Phaser from 'phaser'
+import { EVENTS } from '../utils/eventBus.js'
+import {
+  makeAllPlayerPlaceholders,
+  makeAllEnemyPlaceholders,
+} from '../utils/placeholders.js'
+import Player from '../entities/Player.js'
+import InputManager from '../systems/InputManager.js'
+import CombatSystem from '../systems/CombatSystem.js'
+import ArenaController from '../world/ArenaController.js'
+import HUD from '../ui/HUD.js'
+import WaveManager from '../systems/WaveManager.js'
+import AudioManager from '../systems/AudioManager.js'
+import PauseOverlay from '../ui/PauseOverlay.js'
+import Parallax from '../world/Parallax.js'
+import { WAVE_CONFIG } from '../config/waves.js'
+import { MILESTONES } from '../config/MilestoneTemplates.js'
+
+export default class GameScene extends Phaser.Scene {
+  constructor() {
+    super('GameScene')
+  }
+
+  create() {
+    console.log('[Game] create')
+
+    // Polish §3.16 — fade in from black on scene start.
+    this.cameras.main.fadeIn(400, 0, 0, 0)
+
+    makeAllPlayerPlaceholders(this)
+    makeAllEnemyPlaceholders(this)
+    this._createPlayerAnims()
+
+    // Background parallax (initial arena matches MILESTONES[0].bgKey).
+    this.parallax = new Parallax(this, 'arena_alley')
+
+    this.combat = new CombatSystem(this)
+
+    this.player = new Player(this, 200, 570)
+    // Now that the player exists, register enemyHitboxes × player overlap.
+    this.combat.bindPlayer(this.player)
+
+    this.arena = new ArenaController(this, this.player)
+    // Rollover only on milestone waves (every tierWaveSize waves).
+    this.arena.milestoneRolloverFn = ({ index }) =>
+      index % WAVE_CONFIG.tierWaveSize === 0
+
+    this.hud = new HUD(this, this.player)
+    this.audio = new AudioManager(this).bind()
+    this.pauseOverlay = new PauseOverlay(this)
+    this.inputManager = new InputManager(this)
+
+    // ARENA_CHANGED → swap parallax arena. ArenaController emits a numeric
+    // milestoneId counter (1, 2, 3...); map it to the MILESTONES array.
+    this.events.on(EVENTS.ARENA_CHANGED, ({ milestoneId }) => {
+      const idx = ((milestoneId % MILESTONES.length) + MILESTONES.length) % MILESTONES.length
+      const bgKey = MILESTONES[idx].bgKey
+      this.parallax.setArena(bgKey)
+    })
+
+    // PLAYER_DIED → fade out and transition to GameOverScene.
+    this.events.once(EVENTS.PLAYER_DIED, () => {
+      this.cameras.main.fadeOut(500, 0, 0, 0)
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.scene.start('GameOverScene', {
+          wave: this.waveManager?.waveIndex ?? 1,
+          kills: this.hud?.kills ?? 0,
+          reason: 'KO',
+        })
+      })
+    })
+
+    this.waveManager = new WaveManager(this)
+    this.waveManager.start()
+  }
+
+  update(time, delta) {
+    if (!this.player || !this.arena) return
+    // PauseOverlay sets `scene.paused` and halts physics/tweens/time. We
+    // additionally skip manual update loops here so the player and arena
+    // controller are fully frozen while paused.
+    if (this.paused) return
+
+    const dt = delta / 1000
+    this.player.update(dt, this.inputManager)
+    this.arena.update()
+    if (this.waveManager) this.waveManager.update(time, delta)
+    if (this.inputManager.isDebugHurtJustDown()) {
+      this.player.takeDamage(15, this.player.x + 100, this.player.y)
+    }
+  }
+
+  _createPlayerAnims() {
+    const defs = [
+      { key: 'player-idle', sheet: 'player_idle', frameRate: 12, repeat: -1 },
+      { key: 'player-walk', sheet: 'player_walk', frameRate: 24, repeat: -1 },
+      { key: 'player-attack', sheet: 'player_attack', frameRate: 60, repeat: 0 },
+      { key: 'player-death', sheet: 'player_death', frameRate: 24, repeat: 0 },
+    ]
+    defs.forEach((d) => {
+      if (this.anims.exists(d.key)) return
+      if (!this.textures.exists(d.sheet)) return
+      this.anims.create({
+        key: d.key,
+        frames: this.anims.generateFrameNumbers(d.sheet, { start: 0, end: 34 }),
+        frameRate: d.frameRate,
+        repeat: d.repeat,
+      })
+    })
+  }
+}

@@ -13,14 +13,16 @@ Cuando haya conflicto entre este spec y otro, prevalece **este** para lo sistém
 - Runner y Tank reusan `player_attack` con `timeScale`: Runner 1.27 (~460 ms), Tank 0.60 (~970 ms).
 
 ### 1.2 Timing canónico del `player_attack` a 60 fps
-| Fase | Frames | Duración |
-|------|--------|----------|
-| Windup | 0–9 (10f) | 166 ms |
-| **Active** | **10–17 (8f)** | **133 ms** |
-| Recovery | 18–34 (17f) | 283 ms |
-| **Total** | 35f | **582 ms** |
+| Fase | Frames | Duración base | Con `timeScale = 1.4` (Player runtime) |
+|------|--------|---------------|----------------------------------------|
+| Windup | 0–9 (10f) | 166 ms | 119 ms |
+| **Active** | **10–17 (8f)** | **133 ms** | **95 ms** |
+| Recovery | 18–34 (17f) | 283 ms | 202 ms |
+| **Total** | 35f | **582 ms** | **~416 ms** |
 
 Este timing es **la fuente de verdad** para la ventana activa del hitbox (§2.1) y para cancel policies (§12).
+
+**Post-G3 tuning**: el Player reproduce `player-attack` con `sprite.anims.timeScale = 1.4` en runtime (ver spec 01 §6 y spec 05 §14). Los `delayedCall` del hitbox en `Player.attack()` también se escalan 1.4×. La ventana Active efectiva del Player es **~95 ms** (en vez de 133 ms). Runner y Tank no usan este 1.4× del Player; sus propios timeScale (1.27 y 0.60) se aplican sobre el baseline 582 ms.
 
 ## 2. Modelo de hitbox
 
@@ -33,9 +35,10 @@ frame 10–17 Active   → hitbox creado, registrado   (133 ms)   ← ventana de
 frame 18–34 Recovery → hitbox destruido            (283 ms)
 ```
 
-El hitbox vive **exactamente 133 ms** dentro del total de 582 ms del ataque. Justificación: alinear el daño con los 8 frames "conectivos" del `player_attack` da una ventana lo bastante generosa para que el input se sienta responsivo, pero lo bastante corta para que el espaciado (Z) y el timing importen. Antes este valor era 80 ms implícito; se sube a 133 ms para casar con el sheet nuevo de 35 frames.
+El hitbox vive **exactamente 133 ms** dentro del total de 582 ms del ataque (baseline). Justificación: alinear el daño con los 8 frames "conectivos" del `player_attack` da una ventana lo bastante generosa para que el input se sienta responsivo, pero lo bastante corta para que el espaciado (Z) y el timing importen. Antes este valor era 80 ms implícito; se sube a 133 ms para casar con el sheet nuevo de 35 frames.
 
-Para Runner/Tank, que reusan `player_attack` con `timeScale`, la ventana active se escala automáticamente:
+**Runtime efectivo**:
+- Player (timeScale 1.4 post-G3): active ≈ 95 ms. El `delayedCall` de spawn y el `ttl` del hitbox se escalan con el mismo factor en `Player.attack()`.
 - Runner (timeScale 1.27): active ≈ 105 ms.
 - Tank (timeScale 0.60): active ≈ 222 ms.
 
@@ -268,15 +271,15 @@ La duración del `player_death` es la propia del sheet (35 frames a 60 fps ≈ 5
 
 ## 12. Cancel policies
 
-Recalibradas al total de 582 ms del nuevo `player_attack`.
+Recalibradas al total de 582 ms del nuevo `player_attack` (baseline). Post-G3, con `timeScale = 1.4` del Player, las duraciones se reducen al ~71% (ver §1.2).
 
-| Fase | Frames | Duración | ¿Cancela? |
-|------|--------|----------|-----------|
-| Windup | 0–9 | 166 ms | **No**. El input de ataque se ignora; movimiento reduce a 0 (el player queda clavado). |
-| Active | 10–17 | 133 ms | **No**. Ni ataque ni movimiento cancelan. Compromiso total. |
-| Recovery | 18–34 | 283 ms | **Sí, con movimiento** (solo a partir del frame ~24 / ~116 ms dentro del recovery, i.e. ~400 ms desde el inicio). Con otro ataque: **no** en MVP (no hay combo). |
+| Fase | Frames | Duración base | Duración ×1.4 | ¿Cancela? |
+|------|--------|---------------|----------------|-----------|
+| Windup | 0–9 | 166 ms | 119 ms | **No**. El input de ataque se ignora; movimiento reduce a 0 (el player queda clavado). |
+| Active | 10–17 | 133 ms | 95 ms | **No**. Ni ataque ni movimiento cancelan. Compromiso total. |
+| Recovery | 18–34 | 283 ms | 202 ms | **Sí, con movimiento** (solo a partir del frame ~24 / ~116 ms dentro del recovery, i.e. ~400 ms desde el inicio en baseline, ~285 ms con ×1.4). Con otro ataque: **no** en MVP (no hay combo). |
 
-Regla resumida: durante los primeros ~400 ms del ataque el player está **locked**; los últimos ~183 ms del recovery aceptan cancel-a-movimiento (queue del próximo input).
+Regla runtime (post-G3): durante todo el `ATTACK` (y durante `HURT`) el player está **locked** — `Player.update()` descarta `getMoveVector()` si `state === 'ATTACK' || state === 'HURT'`. Esto es una regla más estricta que el cancel-a-movimiento en recovery y lo reemplaza en el MVP actual; el recovery tardío queda reservado para un futuro sistema de combos.
 
 Enemigos (Runner/Tank):
 - **No cancelan nunca** durante su propio active.
