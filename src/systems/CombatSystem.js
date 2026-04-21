@@ -2,7 +2,7 @@ import { EVENTS } from '../utils/eventBus.js'
 
 // Z-tolerance HD recalibrado: 32 px en 1280x720 (spec 03 §3, override del plan M2 que dice 12 px)
 const Z_TOLERANCE = 32
-const HITSTOP_MS = 50
+const HITSTOP_MS = 200
 
 export default class CombatSystem {
   constructor(scene) {
@@ -62,6 +62,47 @@ export default class CombatSystem {
     // Player.takeDamage already handles iframes, knockback, HURT state,
     // PLAYER_TOOK_DAMAGE / PLAYER_DIED events.
     player.takeDamage(hitbox.damage, attacker.x, attacker.y)
+
+    this._applyHitstop(attacker)
+    this._applyHitstop(player)
+  }
+
+  _applyHitstop(obj) {
+    if (!obj || obj.frozen) return
+    obj.frozen = true
+    const anims = obj.anims
+    const prevTimeScale = anims ? anims.timeScale : 1
+    if (anims) {
+      anims.pause()
+      anims.timeScale = 0
+    }
+    const body = obj.body
+    const prevVel = body ? { x: body.velocity.x, y: body.velocity.y } : null
+    if (body) body.setVelocity(0, 0)
+
+    // Pause any active tweens on this object so knockback / alpha flashes
+    // don't fight the freeze. Without this, takeDamage's tweens keep running
+    // and the sprite looks like it's still moving during hitstop.
+    const pausedTweens = this.scene.tweens.getTweensOf(obj) || []
+    pausedTweens.forEach((t) => t.pause())
+
+    this.scene.time.delayedCall(HITSTOP_MS, () => {
+      if (!obj.active) {
+        pausedTweens.forEach((t) => {
+          if (t && !t.isDestroyed?.()) t.resume()
+        })
+        return
+      }
+      obj.frozen = false
+      if (obj.anims) {
+        obj.anims.timeScale = prevTimeScale
+        obj.anims.resume()
+      }
+      if (body && prevVel) body.setVelocity(prevVel.x, prevVel.y)
+      pausedTweens.forEach((t) => {
+        if (t && !t.isDestroyed?.()) t.resume()
+      })
+    })
   }
 
   _onHit(a, b) {
@@ -88,18 +129,8 @@ export default class CombatSystem {
       y: enemy.y,
     })
 
-    if (!attacker.frozen) {
-      attacker.frozen = true
-      this.scene.time.delayedCall(HITSTOP_MS, () => {
-        if (attacker.active) attacker.frozen = false
-      })
-    }
-    if (!enemy.frozen) {
-      enemy.frozen = true
-      this.scene.time.delayedCall(HITSTOP_MS, () => {
-        if (enemy.active) enemy.frozen = false
-      })
-    }
+    this._applyHitstop(attacker)
+    this._applyHitstop(enemy)
 
     // anti-stack SFX stub (el AudioManager real llega en M3)
     if (!this._hitSfxPlayedThisFrame) {
