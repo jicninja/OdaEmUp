@@ -41,6 +41,8 @@ export default class WaveManager {
     this._spawnIntervalMs = WAVE_CONFIG.spawnIntervalMs
     this._hpMult = 1
     this._dmgMult = 1
+    this._speedMult = 1
+    this._atkSpeedMult = 1
     this._tankRatio = 0
 
     this._onEnemyKilled = this._onEnemyKilled.bind(this)
@@ -111,6 +113,12 @@ export default class WaveManager {
     const tier = Math.floor((index - 1) / tierWaveSize)
     this._hpMult = 1 + hpScalePerTier * tier
     this._dmgMult = 1 + damageScalePerTier * tier
+    // Ramp within each tier too (small per-wave nudge) so difficulty grows
+    // continuously instead of only jumping every 10 waves.
+    const withinTier = (index - 1) % tierWaveSize
+    const innerRamp = withinTier / tierWaveSize
+    this._speedMult = 1 + WAVE_CONFIG.speedScalePerTier * (tier + innerRamp)
+    this._atkSpeedMult = 1 + WAVE_CONFIG.attackSpeedScalePerTier * (tier + innerRamp)
     this._tankRatio = this._resolveTankRatio(index)
 
     this.scene.events.emit(EVENTS.WAVE_STARTED, {
@@ -146,6 +154,14 @@ export default class WaveManager {
     e.maxHp = e.hp
     e.attackDamage = Math.round(e.attackDamage * this._dmgMult)
     e.contactDamage = Math.round(e.contactDamage * this._dmgMult)
+    e.speed = e.speed * this._speedMult
+    // Faster attack cadence: divide durations by the multiplier so all three
+    // attack phases plus the cooldown scale together.
+    const atk = this._atkSpeedMult
+    e.attackWindup = Math.max(40, Math.round(e.attackWindup / atk))
+    e.attackActive = Math.max(40, Math.round(e.attackActive / atk))
+    e.attackRecover = Math.max(60, Math.round(e.attackRecover / atk))
+    e.attackCooldown = Math.max(200, Math.round(e.attackCooldown / atk))
 
     if (this.scene.enemies) this.scene.enemies.add(e)
   }

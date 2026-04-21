@@ -6,7 +6,7 @@ export default class Runner extends Enemy {
     super(scene, x, y, {
       type: 'runner',
       hp: 20,
-      speed: 70,
+      speed: 95,
       contactDamage: 5,
       attackDamage: 10,
       attackWindup: 120,

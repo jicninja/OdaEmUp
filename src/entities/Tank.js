@@ -6,7 +6,7 @@ export default class Tank extends Enemy {
     super(scene, x, y, {
       type: 'tank',
       hp: 60,
-      speed: 35,
+      speed: 50,
       contactDamage: 10,
       attackDamage: 20,
       attackWindup: 300,

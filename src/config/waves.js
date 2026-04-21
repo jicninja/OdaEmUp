@@ -7,6 +7,12 @@ export const WAVE_CONFIG = Object.freeze({
   milestoneSpawnIntervalMs: 750,
   hpScalePerTier: 0.10,
   damageScalePerTier: 0.05,
+  // Per-tier multiplicative bumps for movement and attack cadence. Applied in
+  // WaveManager._spawnOne. e.g. at tier 3 (waves 31–40) a runner moves at
+  // base * (1 + 0.08*3) = 1.24x and winds up / attacks / recovers at
+  // base / (1 + 0.06*3) ≈ 0.847x duration.
+  speedScalePerTier: 0.08,
+  attackSpeedScalePerTier: 0.06,
   tierWaveSize: 10,
   onboardingWaves: 2,
   tankRatios: Object.freeze([
