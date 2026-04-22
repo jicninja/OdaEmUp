@@ -37,7 +37,7 @@ const PLAYER_REF_Y = 570
 // jugador — la cámara no scrollea durante el gameplay.
 const PARALLAX = {
   far:    { x: 0.025, y: 0 },
-  near:   { x: -0.05, y: 0 },
+  near:   { x: -0.04, y: 0 },
   ground: { x: -0.05, y: 0 },
 }
 
