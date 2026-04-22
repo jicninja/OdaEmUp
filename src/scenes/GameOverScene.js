@@ -14,9 +14,9 @@ import {
 import NameInput from '../ui/NameInput.js'
 
 const PANEL_X = 800
-const PANEL_Y = 390
+const PANEL_Y = 90
 const INPUT_CENTER_X = PANEL_X + PANEL_WIDTH_PX / 2
-const INPUT_Y = 300
+const INPUT_Y = 430
 
 export default class GameOverScene extends Phaser.Scene {
   constructor() {
