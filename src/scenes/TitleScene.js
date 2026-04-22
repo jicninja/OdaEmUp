@@ -1,4 +1,6 @@
 import Phaser from 'phaser'
+import { fetchTop } from '../systems/Leaderboard.js'
+import { renderLeaderboardPanel } from '../ui/LeaderboardPanel.js'
 
 export default class TitleScene extends Phaser.Scene {
   constructor() {
@@ -9,6 +11,9 @@ export default class TitleScene extends Phaser.Scene {
     this._started = false
     this.bg = null
     this._menuBgm = null
+    this._leaderboardOpen = false
+    this._leaderboardOverlay = null
+    this._leaderboardPanel = null
 
     this.cameras.main.fadeIn(400, 0, 0, 0)
 
@@ -47,6 +52,7 @@ export default class TitleScene extends Phaser.Scene {
         this._menuBgm.destroy()
         this._menuBgm = null
       }
+      this._closeLeaderboard()
     })
 
     const cx = 640
@@ -113,6 +119,14 @@ export default class TitleScene extends Phaser.Scene {
       repeat: -1,
     })
 
+    this.add
+      .text(cx, 550, 'PRESS L FOR LEADERBOARD', {
+        fontFamily: 'monospace',
+        fontSize: '18px',
+        color: '#888888',
+      })
+      .setOrigin(0.5)
+
     // Version / credit
     this.add
       .text(20, 700, 'v0.3 \u2014 M3', {
@@ -125,10 +139,13 @@ export default class TitleScene extends Phaser.Scene {
     // Input
     this.input.keyboard.on('keydown-SPACE', this._handleStart, this)
     this.input.keyboard.on('keydown-ENTER', this._handleStart, this)
+    this.input.keyboard.on('keydown-L', () => this._openLeaderboard())
+    this.input.keyboard.on('keydown-ESC', () => this._closeLeaderboard())
   }
 
   _handleStart() {
     if (this._started) return
+    if (this._leaderboardOpen) return
     this._started = true
 
     // Fade out visual + fade out de BGM en paralelo. El scene.start se
@@ -151,6 +168,75 @@ export default class TitleScene extends Phaser.Scene {
   update(time, delta) {
     if (this.bg) {
       this.bg.tilePositionX += (delta / 1000) * 20
+    }
+  }
+
+  _openLeaderboard() {
+    if (this._leaderboardOpen || this._started) return
+    this._leaderboardOpen = true
+
+    const cx = 640
+    const cy = 360
+    const dim = this.add
+      .rectangle(cx, cy, 1280, 720, 0x000000, 0.75)
+      .setOrigin(0.5)
+    const frame = this.add
+      .rectangle(cx, cy, 720, 420, 0x000000, 1)
+      .setStrokeStyle(2, 0xffffff)
+      .setOrigin(0.5)
+    const closeHint = this.add
+      .text(cx, cy + 190, 'ESC to close', {
+        fontFamily: 'monospace',
+        fontSize: '14px',
+        color: '#888888',
+      })
+      .setOrigin(0.5)
+
+    this._leaderboardOverlay = this.add.container(0, 0, [dim, frame, closeHint])
+    this._leaderboardPanel = renderLeaderboardPanel(this, {
+      x: cx - 240,
+      y: cy - 180,
+      entries: null,
+      footer: null,
+      highlightKey: null,
+    })
+
+    fetchTop(10).then((entries) => {
+      if (!this._leaderboardOpen) return
+      if (this._leaderboardPanel) {
+        this._leaderboardPanel.destroy()
+        this._leaderboardPanel = null
+      }
+      if (entries === null) {
+        this._leaderboardPanel = renderLeaderboardPanel(this, {
+          x: cx - 240,
+          y: cy - 180,
+          entries: [],
+          footer: '— could not load —',
+          highlightKey: null,
+        })
+      } else {
+        this._leaderboardPanel = renderLeaderboardPanel(this, {
+          x: cx - 240,
+          y: cy - 180,
+          entries,
+          footer: null,
+          highlightKey: null,
+        })
+      }
+    })
+  }
+
+  _closeLeaderboard() {
+    if (!this._leaderboardOpen) return
+    this._leaderboardOpen = false
+    if (this._leaderboardOverlay) {
+      this._leaderboardOverlay.destroy()
+      this._leaderboardOverlay = null
+    }
+    if (this._leaderboardPanel) {
+      this._leaderboardPanel.destroy()
+      this._leaderboardPanel = null
     }
   }
 }
