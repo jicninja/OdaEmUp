@@ -162,11 +162,51 @@ export default class GameScene extends Phaser.Scene {
 
   spawnFx(animKey, x, y, { scale = 1, depth = null, alpha = 1 } = {}) {
     if (!this.anims.exists(animKey)) return null
-    const fx = this.add.sprite(x, y, this.anims.get(animKey).frames[0].textureKey)
-    fx.setScale(scale).setAlpha(alpha)
+    const textureKey = this.anims.get(animKey).frames[0].textureKey
+    const fx = this._acquireFxSprite(textureKey, x, y)
+    fx.setScale(scale)
+    fx.setAlpha(alpha)
+    fx.setFlipX(false)
+    fx.setRotation(0)
     fx.setDepth(depth ?? y + 1)
-    fx.once('animationcomplete', () => fx.destroy())
+    // Phaser pasa (anim, frame, sprite) al listener de animationcomplete;
+    // cerramos sobre `fx` para evitar depender de ese orden.
+    fx.once('animationcomplete', () => this._releaseFxSprite(fx))
     fx.play(animKey)
     return fx
+  }
+
+  // Pool simple de sprites FX. En waves densas el anterior `add.sprite(...).destroy()`
+  // por cada hit generaba churn de GC notorio. Mantenemos un free-list y
+  // recycle: los sprites desactivados se reactivan con nueva textura/posición.
+  _acquireFxSprite(textureKey, x, y) {
+    const pool = (this._fxPool ||= [])
+    let fx
+    while (pool.length) {
+      const candidate = pool.pop()
+      if (candidate && candidate.active === false && candidate.scene === this) {
+        fx = candidate
+        break
+      }
+    }
+    if (!fx) {
+      fx = this.add.sprite(x, y, textureKey)
+    } else {
+      fx.setActive(true).setVisible(true)
+      fx.setTexture(textureKey)
+      fx.setPosition(x, y)
+    }
+    return fx
+  }
+
+  _releaseFxSprite(fx) {
+    if (!fx || fx.scene !== this) return
+    // Player._maybeSpawnDust adjunta tweens que mutan alpha/y/scale del FX.
+    // Si quedan corriendo cuando lo reciclamos, pisan al siguiente uso.
+    this.tweens.killTweensOf(fx)
+    fx.anims.stop()
+    fx.setActive(false).setVisible(false)
+    this._fxPool ||= []
+    this._fxPool.push(fx)
   }
 }
