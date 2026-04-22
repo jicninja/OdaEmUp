@@ -90,7 +90,7 @@ On `create()` after stats are rendered:
 
 **Race rule:** a boolean `_submitDone` starts `false`. Step 2's fetch, on resolve, paints only if `_submitDone === false`. Step 5's fetch sets `_submitDone = true` before painting and always paints its own result. This guarantees the final visible panel reflects the state after the user's own submit, regardless of which fetch finishes first.
 
-**Highlight rule:** after step 5's fetch, highlight at most ONE row — the most recent row (largest `created_at`) whose `name`, `kills`, and `wave` all match the submitted values. If no row matches, highlight nothing. `created_at` stays in the `select=` list specifically to support this tiebreaker.
+**Highlight rule:** after step 5's fetch, highlight at most ONE row — the most recent row (largest `created_at`) whose `name`, `kills`, and `wave` all match the submitted values. If no row matches, highlight nothing (acceptable fallback if brief replication lag hides the freshly inserted row from the immediately-following `fetchTop()`). `created_at` stays in the `select=` list specifically to support this tiebreaker.
 
 Guard `_submitted` flag prevents double submits if the scene is re-entered or `create()` runs twice.
 
