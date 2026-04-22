@@ -100,8 +100,8 @@ export default class GameOverScene extends Phaser.Scene {
       this._submitFlow(stored)
     } else {
       this._nameInput = new NameInput(this, {
-        x: 320,
-        y: 470,
+        x: 960,
+        y: 300,
         onConfirm: (name) => {
           setStoredName(name)
           this._submitFlow(name)
