@@ -64,9 +64,11 @@ export default class Player extends Phaser.GameObjects.Sprite {
       if (moving && this.state !== 'WALK') {
         this.state = 'WALK'
         this._playAnim('walk', true)
+        if (this.anims.currentAnim) this.anims.timeScale = 2.4
       } else if (!moving && this.state !== 'IDLE') {
         this.state = 'IDLE'
         this._playAnim('idle', true)
+        this.anims.timeScale = 1
       }
 
       if (moving) this._maybeSpawnDust()
