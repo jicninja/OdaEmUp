@@ -24,21 +24,23 @@ export default class HUD {
       })
       .setOrigin(0, 0)
 
+    // Alineados al borde derecho (origin 1,0) para que no se salgan de
+    // pantalla cuando crecen los dígitos (ej. KILLS: 9999).
     this.waveText = scene.add
-      .text(1180, 20, 'WAVE 1', {
+      .text(1260, 20, 'WAVE 1', {
         fontFamily: 'monospace',
         fontSize: '20px',
         color: '#ffffff',
       })
-      .setOrigin(0, 0)
+      .setOrigin(1, 0)
 
     this.killsText = scene.add
-      .text(1180, 48, 'KILLS: 0', {
+      .text(1260, 48, 'KILLS: 0', {
         fontFamily: 'monospace',
         fontSize: '20px',
         color: '#ffffff',
       })
-      .setOrigin(0, 0)
+      .setOrigin(1, 0)
 
     this.milestoneText = scene.add
       .text(640, 24, '', {
