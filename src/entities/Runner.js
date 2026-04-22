@@ -1,5 +1,4 @@
 import Enemy from './Enemy.js'
-import { TINT_RUNNER } from '../config/graphics.js'
 
 export default class Runner extends Enemy {
   constructor(scene, x, y) {
@@ -16,7 +15,6 @@ export default class Runner extends Enemy {
       attackCooldown: 600,
       knockbackOnHit: 20,
       iframesMs: 600,
-      tint: TINT_RUNNER,
       scale: 0.9,
       attackTimeScale: 1.27,
     })

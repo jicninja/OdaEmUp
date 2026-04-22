@@ -92,18 +92,24 @@ export default class GameScene extends Phaser.Scene {
   }
 
   _createPlayerAnims() {
+    // Player usa sheets `clota/` 3x3 @ 256px (9 frames).
+    // Enemies reutilizan las sheets 6x6 @ 256px originales (35 frames).
     const defs = [
-      { key: 'player-idle', sheet: 'player_idle', frameRate: 12, repeat: -1 },
-      { key: 'player-walk', sheet: 'player_walk', frameRate: 24, repeat: -1 },
-      { key: 'player-attack', sheet: 'player_attack', frameRate: 60, repeat: 0 },
-      { key: 'player-death', sheet: 'player_death', frameRate: 24, repeat: 0 },
+      { key: 'player-idle', sheet: 'player_idle', frameRate: 12, repeat: -1, end: 34 },
+      { key: 'player-walk', sheet: 'player_walk', frameRate: 24, repeat: -1, end: 34 },
+      { key: 'player-attack', sheet: 'player_attack', frameRate: 60, repeat: 0, end: 34 },
+      { key: 'player-death', sheet: 'player_death', frameRate: 24, repeat: 0, end: 34 },
+      { key: 'enemy-idle', sheet: 'enemy_idle', frameRate: 12, repeat: -1, end: 34 },
+      { key: 'enemy-walk', sheet: 'enemy_walk', frameRate: 24, repeat: -1, end: 34 },
+      { key: 'enemy-attack', sheet: 'enemy_attack', frameRate: 60, repeat: 0, end: 34 },
+      { key: 'enemy-death', sheet: 'enemy_death', frameRate: 24, repeat: 0, end: 34 },
     ]
     defs.forEach((d) => {
       if (this.anims.exists(d.key)) return
       if (!this.textures.exists(d.sheet)) return
       this.anims.create({
         key: d.key,
-        frames: this.anims.generateFrameNumbers(d.sheet, { start: 0, end: 34 }),
+        frames: this.anims.generateFrameNumbers(d.sheet, { start: 0, end: d.end }),
         frameRate: d.frameRate,
         repeat: d.repeat,
       })

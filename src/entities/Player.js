@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import Hitbox from './Hitbox.js'
 import { EVENTS } from '../utils/eventBus.js'
-import { TINT_HURT, FRAME_PIVOT_X, FRAME_PIVOT_Y } from '../config/graphics.js'
+import { TINT_HURT, PLAYER_PIVOT_X, PLAYER_PIVOT_Y } from '../config/graphics.js'
 
 export default class Player extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y) {
@@ -11,7 +11,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
     super(scene, x, y, initialKey)
     scene.add.existing(this)
     scene.physics.add.existing(this)
-    this.setOrigin(FRAME_PIVOT_X, FRAME_PIVOT_Y)
+    this.setOrigin(PLAYER_PIVOT_X, PLAYER_PIVOT_Y)
 
     this.hp = 100
     this.maxHp = 100
@@ -20,6 +20,15 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.frozen = false
     this.iframes = false
     this._nextDustAt = 0
+
+    // Sombra proyectada: mismo sprite, achatado y espejado en Y, tintado
+    // en negro con transparencia. Se sincroniza frame/flip en update().
+    this.shadow = scene.add.sprite(x, y, initialKey)
+    this.shadow.setOrigin(PLAYER_PIVOT_X, PLAYER_PIVOT_Y)
+    this.shadow.setTintFill(0x000000)
+    this.shadow.setAlpha(0.35)
+    this.shadow.setScale(1, -0.4)
+    this.shadow.setDepth(y - 1)
 
     this._playAnim('idle', true)
   }
@@ -44,7 +53,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
       if (v.x !== 0) {
         this.facing = v.x > 0 ? 1 : -1
         this.setFlipX(v.x < 0)
-        this.setOrigin(v.x < 0 ? 1 - FRAME_PIVOT_X : FRAME_PIVOT_X, FRAME_PIVOT_Y)
+        this.setOrigin(v.x < 0 ? 1 - PLAYER_PIVOT_X : PLAYER_PIVOT_X, PLAYER_PIVOT_Y)
       }
 
       const moving = v.x !== 0 || v.y !== 0
@@ -64,6 +73,19 @@ export default class Player extends Phaser.GameObjects.Sprite {
     }
 
     this.setDepth(this.y)
+    this._syncShadow()
+  }
+
+  _syncShadow() {
+    if (!this.shadow) return
+    this.shadow.setPosition(this.x, this.y)
+    this.shadow.setDepth(this.y - 1)
+    this.shadow.setTexture(this.texture.key)
+    if (this.frame) this.shadow.setFrame(this.frame.name)
+    this.shadow.setFlipX(this.flipX)
+    // Pivote de la sombra un pelín más arriba que el del sprite real para
+    // que la "base" de la silueta proyectada coincida con los pies.
+    this.shadow.setOrigin(this.originX, this.originY - 0.12)
   }
 
   attack() {
@@ -163,17 +185,25 @@ export default class Player extends Phaser.GameObjects.Sprite {
     const now = this.scene.time.now
     if (now < this._nextDustAt) return
     this._nextDustAt = now + 260
-    const fx = this.scene.spawnFx('fx-dust', this.x - this.facing * 24, this.y - 70, {
-      scale: 2,
+    const fx = this.scene.spawnFx('fx-dust', this.x - this.facing * 24, this.y - 25, {
+      scale: 1,
       alpha: 0.85,
       depth: this.y + 100,
     })
     if (fx) {
+      // El anchor visual del cloud no está centrado en el frame (52x64).
+      // Para que quede clavado al pie del player en ambas direcciones
+      // mirroreamos el origin en flip — mismo truco que usa el Player con
+      // FRAME_PIVOT_X. Ajustar DUST_PIVOT_X si sigue corrido:
+      //   < 0.5 → cloud visual queda más a la izquierda del spawn
+      //   > 0.5 → cloud visual queda más a la derecha del spawn
+      const DUST_PIVOT_X = 0.3
       fx.setFlipX(this.facing < 0)
+      fx.setOrigin(this.facing < 0 ? 1 - DUST_PIVOT_X : DUST_PIVOT_X, 0.5)
       this.scene.tweens.add({
         targets: fx,
-        scaleX: 2,
-        scaleY: 2.4,
+        scaleX: 1,
+        scaleY: 1.2,
         alpha: 0,
         y: fx.y - 14,
         duration: 360,

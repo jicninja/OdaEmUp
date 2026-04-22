@@ -2,7 +2,16 @@ import Phaser from 'phaser'
 import Hitbox from './Hitbox.js'
 import { EVENTS } from '../utils/eventBus.js'
 import { updateDepth } from '../utils/depth.js'
-import { TINT_TANK_WINDUP, FRAME_PIVOT_X, FRAME_PIVOT_Y } from '../config/graphics.js'
+import {
+  TINT_TANK_WINDUP,
+  ENEMY_PIVOT_X,
+  ENEMY_PIVOT_Y,
+  ENEMY_FRAME_SIZE,
+  ENEMY_BODY_WIDTH,
+  ENEMY_BODY_HEIGHT,
+  ENEMY_BODY_OFFSET_X,
+  ENEMY_BODY_OFFSET_Y,
+} from '../config/graphics.js'
 
 const Y_MIN = 440
 const Y_MAX = 700
@@ -14,7 +23,7 @@ const HURT_DURATION_MS = 250
 const DEATH_FADE_MS = 300
 
 function resolveDefaultTexture(scene) {
-  if (scene.textures.exists('player_idle')) return 'player_idle'
+  if (scene.textures.exists('enemy_idle')) return 'enemy_idle'
   return 'enemy_dummy'
 }
 
@@ -45,16 +54,17 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     super(scene, x, y, textureKey)
     scene.add.existing(this)
     scene.physics.add.existing(this)
-    this.setOrigin(FRAME_PIVOT_X, FRAME_PIVOT_Y)
+    this.setOrigin(ENEMY_PIVOT_X, ENEMY_PIVOT_Y)
     this.body.setAllowGravity(false)
     if (cfg.scale !== 1) this.setScale(cfg.scale)
+    this._applyBody()
 
     if (cfg.tint != null) this.setTint(cfg.tint)
-    this._usesPlayerSheets = textureKey === 'player_idle'
+    this._usesEnemySheets = textureKey === 'enemy_idle'
     this._attackTimeScale = cfg.attackTimeScale
     this._windupTell = cfg.windupTell
-    if (this._usesPlayerSheets && scene.anims.exists('player-idle')) {
-      this.anims.play('player-idle', true)
+    if (this._usesEnemySheets && scene.anims.exists('enemy-idle')) {
+      this.anims.play('enemy-idle', true)
     }
 
     this.type = cfg.type
@@ -84,6 +94,15 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this._stateEnteredAt = scene.time.now
     this._attackPhase = null
 
+    // Sombra proyectada: mismo sprite, achatado y espejado en Y, tintado
+    // en negro con transparencia. Se sincroniza frame/flip en update().
+    this.shadow = scene.add.sprite(x, y, textureKey)
+    this.shadow.setOrigin(ENEMY_PIVOT_X, ENEMY_PIVOT_Y)
+    this.shadow.setTintFill(0x000000)
+    this.shadow.setAlpha(0.35)
+    this.shadow.setScale(cfg.scale, -cfg.scale * 0.4)
+    this.shadow.setDepth(y - 1)
+
     scene.events.emit(EVENTS.ENEMY_SPAWNED, { enemy: this, type: this.type })
   }
 
@@ -93,9 +112,11 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     if (!player) return
     const dt = delta / 1000
 
+    const prevFacing = this.facing
     if (player.x !== this.x) this.facing = Math.sign(player.x - this.x) || this.facing
     this.setFlipX(this.facing === -1)
-    this.setOrigin(this.facing === -1 ? 1 - FRAME_PIVOT_X : FRAME_PIVOT_X, FRAME_PIVOT_Y)
+    this.setOrigin(this.facing === -1 ? 1 - ENEMY_PIVOT_X : ENEMY_PIVOT_X, ENEMY_PIVOT_Y)
+    if (this.facing !== prevFacing) this._applyBody()
 
     switch (this.state) {
       case 'IDLE':
@@ -117,11 +138,36 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this.y = Phaser.Math.Clamp(this.y, Y_MIN, Y_MAX)
     this.x = Phaser.Math.Clamp(this.x, X_MIN, X_MAX)
     updateDepth(this)
+    this._syncShadow()
+  }
+
+  _syncShadow() {
+    if (!this.shadow) return
+    this.shadow.setPosition(this.x, this.y)
+    this.shadow.setDepth(this.y - 1)
+    this.shadow.setTexture(this.texture.key)
+    if (this.frame) this.shadow.setFrame(this.frame.name)
+    this.shadow.setFlipX(this.flipX)
+    // Pivote de la sombra un pelín más arriba que el del sprite real para
+    // que la "base" de la silueta proyectada coincida con los pies.
+    this.shadow.setOrigin(this.originX, this.originY - 0.12)
   }
 
   _setState(next, time) {
     this.state = next
     this._stateEnteredAt = time ?? this.scene.time.now
+  }
+
+  _applyBody() {
+    if (!this.body) return
+    const flipped = this.facing === -1
+    // Al flipear, el cuerpo visible se mirrorea dentro del frame:
+    // offset original (104) pasa a (256 - 104 - 120) = 32.
+    const offX = flipped
+      ? ENEMY_FRAME_SIZE - ENEMY_BODY_OFFSET_X - ENEMY_BODY_WIDTH
+      : ENEMY_BODY_OFFSET_X
+    this.body.setSize(ENEMY_BODY_WIDTH, ENEMY_BODY_HEIGHT, false)
+    this.body.setOffset(offX, ENEMY_BODY_OFFSET_Y)
   }
 
   _alignZ(player, dt, time) {
@@ -150,8 +196,8 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   _playReskinAnim(stateKey) {
-    if (!this._usesPlayerSheets) return
-    const key = `player-${stateKey}`
+    if (!this._usesEnemySheets) return
+    const key = `enemy-${stateKey}`
     if (!this.scene.anims.exists(key)) return
     if (this.anims.currentAnim && this.anims.currentAnim.key === key) return
     this.anims.play(key, true)
@@ -269,6 +315,19 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
       y: this.y,
     })
     if (this.body) this.body.enable = false
+    if (this.shadow) {
+      this.scene.tweens.add({
+        targets: this.shadow,
+        alpha: 0,
+        duration: DEATH_FADE_MS,
+        onComplete: () => {
+          if (this.shadow) {
+            this.shadow.destroy()
+            this.shadow = null
+          }
+        },
+      })
+    }
     this.scene.tweens.add({
       targets: this,
       alpha: 0,

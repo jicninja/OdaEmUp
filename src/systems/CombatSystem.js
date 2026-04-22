@@ -63,7 +63,6 @@ export default class CombatSystem {
     // PLAYER_TOOK_DAMAGE / PLAYER_DIED events.
     player.takeDamage(hitbox.damage, attacker.x, attacker.y)
 
-    this._applyHitstop(attacker)
     this._applyHitstop(player, () => {
       if (!player.active) return
       if (player.state === 'DEATH' || player.hp <= 0) return
@@ -143,7 +142,6 @@ export default class CombatSystem {
       this.scene.spawnFx('fx-hit-spark', enemy.x, enemy.y - 110, { scale: 1 })
     }
 
-    this._applyHitstop(attacker)
     this._applyHitstop(enemy)
 
     // anti-stack SFX stub (el AudioManager real llega en M3)

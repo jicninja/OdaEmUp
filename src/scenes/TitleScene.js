@@ -12,44 +12,48 @@ export default class TitleScene extends Phaser.Scene {
     const cx = 640
     const cy = 360
 
-    // Background: TileSprite if texture exists, otherwise a flat dark rect.
-    if (this.textures.exists('title_bg')) {
-      this.bg = this.add
-        .tileSprite(cx, cy, 1280, 720, 'title_bg')
-        .setOrigin(0.5)
+    // Background: negro sólido.
+    this.add.rectangle(cx, cy, 1280, 720, 0x000000).setOrigin(0.5)
+
+    // Intro video (replaces logo/title). Plays once and stops on last frame.
+    if (this.cache.video && this.cache.video.has('intro_video')) {
+      const video = this.add.video(cx, 280, 'intro_video').setOrigin(0.5)
+      video.setMute(true)
+
+      const maxWidth = 900
+      const maxHeight = 420
+      const applyFit = () => {
+        const w = video.width || video.displayWidth
+        const h = video.height || video.displayHeight
+        if (!w || !h) return
+        const scale = Math.min(maxWidth / w, maxHeight / h, 1)
+        video.setDisplaySize(w * scale, h * scale)
+      }
+      video.on('play', applyFit)
+
+      video.play(false)
     } else {
-      this.add.rectangle(cx, cy, 1280, 720, 0x1a1a24).setOrigin(0.5)
+      // Fallback when the video failed to load.
+      const title = this.add
+        .text(cx, 240, 'ODAEMUP', {
+          fontFamily: 'monospace',
+          fontSize: '128px',
+          fontStyle: 'bold',
+          color: '#ffe800',
+          stroke: '#000000',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5)
+
+      this.tweens.add({
+        targets: title,
+        scale: 1.05,
+        duration: 1500,
+        ease: 'Sine.InOut',
+        yoyo: true,
+        repeat: -1,
+      })
     }
-
-    // Title
-    const title = this.add
-      .text(cx, 240, 'ODAEMUP', {
-        fontFamily: 'monospace',
-        fontSize: '128px',
-        fontStyle: 'bold',
-        color: '#ffe800',
-        stroke: '#000000',
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5)
-
-    this.tweens.add({
-      targets: title,
-      scale: 1.05,
-      duration: 1500,
-      ease: 'Sine.InOut',
-      yoyo: true,
-      repeat: -1,
-    })
-
-    // Subtitle
-    this.add
-      .text(cx, 330, "Beat 'em Up", {
-        fontFamily: 'monospace',
-        fontSize: '32px',
-        color: '#cccccc',
-      })
-      .setOrigin(0.5)
 
     // Prompt
     const prompt = this.add

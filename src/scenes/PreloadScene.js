@@ -8,8 +8,28 @@ export default class PreloadScene extends Phaser.Scene {
 
   preload() {
     const { width, height } = this.scale
+
+    this.add.rectangle(width / 2, height / 2, width, height, 0x000000).setOrigin(0.5)
+
+    let introVideo = null
+    if (this.cache.video && this.cache.video.has('intro_video')) {
+      introVideo = this.add.video(width / 2, height / 2 - 120, 'intro_video').setOrigin(0.5)
+      introVideo.setMute(true)
+      const maxWidth = 900
+      const maxHeight = 420
+      introVideo.on('play', () => {
+        const w = introVideo.width || introVideo.displayWidth
+        const h = introVideo.height || introVideo.displayHeight
+        if (!w || !h) return
+        const scale = Math.min(maxWidth / w, maxHeight / h, 1)
+        introVideo.setDisplaySize(w * scale, h * scale)
+      })
+      introVideo.play(false)
+    }
+
+    const barY = height / 2 + 180
     const label = this.add
-      .text(width / 2, height / 2 - 40, 'Loading…', {
+      .text(width / 2, barY - 40, 'Loading…', {
         fontFamily: 'monospace',
         fontSize: '24px',
         color: '#ffffff',
@@ -19,7 +39,6 @@ export default class PreloadScene extends Phaser.Scene {
     const barWidth = 400
     const barHeight = 20
     const barX = width / 2 - barWidth / 2
-    const barY = height / 2
 
     const border = this.add
       .rectangle(width / 2, barY, barWidth + 4, barHeight + 4)
