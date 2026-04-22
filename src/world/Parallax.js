@@ -1,3 +1,5 @@
+import TiltDepthPipeline from '../shaders/TiltDepthPipeline.js'
+
 /**
  * Parallax — three-layer background stub for the current arena.
  *
@@ -20,11 +22,20 @@
 // como tile. Así la repetición es continua (la copia flipped conecta con
 // la original por el borde), evitando el corte visible cuando el parallax
 // desfasa la capa.
+// `fx` aplica el shader TiltDepth (blur + desaturación + tinte frío)
+// estilo Octopath. Valor = intensidad (0..1). `ground` y `near` quedan
+// limpios — el jugador camina sobre/contra ellos.
 const LAYERS = [
-  { name: 'far',    width: 1280, height: 460, y: 0,   scrollFactor: 0.2, depth: -100, placeholder: 0x2a2a40, mirror: false },
-  { name: 'ground', width: 1280, height: 400, y: 320, scrollFactor: 1.0, depth:  -50, placeholder: 0x1a1a24, mirror: true  },
-  { name: 'near',   width: 1280, height: 450, y:  45, scrollFactor: 0.5, depth:  -10, placeholder: 0x3a3a50, mirror: true  },
+  { name: 'far',    width: 1280, height: 460, y: 0,   scrollFactor: 0.2, depth: -100, placeholder: 0x2a2a40, mirror: false, fx: 0.9, bloom: true  },
+  { name: 'ground', width: 1280, height: 400, y: 320, scrollFactor: 1.0, depth:  -50, placeholder: 0x1a1a24, mirror: true,  fx: 0,   bloom: false },
+  { name: 'near',   width: 1280, height: 450, y:  45, scrollFactor: 0.5, depth:  -10, placeholder: 0x3a3a50, mirror: true,  fx: 0.4, bloom: false },
 ]
+
+// Bloom pulsante sobre el sky (far). `strength` oscila entre MIN y MAX
+// con período fijo — respiración lenta y sutil.
+const BLOOM_MIN = 0.4
+const BLOOM_MAX = 1.4
+const BLOOM_PERIOD_MS = 4200
 
 // Referencias para calcular el offset de parallax atado al jugador. Centro
 // X = mitad del área del arena; centro Y = punto medio del rango caminable.
@@ -53,6 +64,8 @@ export default class Parallax {
     this.far = null
     this.near = null
     this.ground = null
+    this._bloomFx = null
+    this._bloomTime = 0
     this._build(bgKey)
   }
 
@@ -71,6 +84,7 @@ export default class Parallax {
    */
   setArena(bgKey) {
     this._destroyLayers()
+    this._bloomFx = null
     this.bgKey = bgKey
     this._build(bgKey)
   }
@@ -82,7 +96,15 @@ export default class Parallax {
    * @param {number} dt
    */
   update(dt) {
-    void dt
+    // Bloom pulsante (sinusoidal) sobre la capa `far`. Se anima aunque
+    // no haya player seteado.
+    if (this._bloomFx) {
+      this._bloomTime += dt * 1000
+      const t = (this._bloomTime % BLOOM_PERIOD_MS) / BLOOM_PERIOD_MS
+      const s = 0.5 - 0.5 * Math.cos(t * Math.PI * 2) // 0..1..0
+      this._bloomFx.strength = BLOOM_MIN + (BLOOM_MAX - BLOOM_MIN) * s
+    }
+
     if (!this.player) return
 
     const dx = this.player.x - PLAYER_REF_X
@@ -138,6 +160,22 @@ export default class Parallax {
 
       go.setScrollFactor(layer.scrollFactor)
       go.setDepth(layer.depth)
+
+      // Aplica el post-FX TiltDepth solo si es TileSprite y tiene fx > 0.
+      // Rectangle placeholders no soportan postPipelines.
+      if (layer.fx > 0 && typeof go.setPostPipeline === 'function') {
+        go.setPostPipeline(TiltDepthPipeline)
+        const pipe = go.getPostPipeline(TiltDepthPipeline)
+        if (pipe && typeof pipe.setStrength === 'function') {
+          pipe.setStrength(layer.fx)
+        }
+      }
+
+      // Bloom sólo en la capa `far` (sky). La intensidad la anima
+      // update() de forma sinusoidal para darle "respiración".
+      if (layer.bloom && go.postFX && typeof go.postFX.addBloom === 'function') {
+        this._bloomFx = go.postFX.addBloom(0xffffff, 1, 1, 1, BLOOM_MIN, 4)
+      }
 
       this[layer.name] = go
     }
