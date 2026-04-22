@@ -4,9 +4,9 @@
  * Creates three TileSprites (or Rectangle placeholders when the textures
  * haven't been loaded yet) covering the HD 1280x720 canvas:
  *
- *   far    — 1280x460 @ y=0,   scrollFactor 0.2, depth -100
- *   near   — 1280x300 @ y=160, scrollFactor 0.5, depth  -50
- *   ground — 1280x280 @ y=440, scrollFactor 1.0, depth  -10
+ *   far    — 1280x460 @ y=0,    scrollFactor 0.2, depth -100
+ *   ground — 1280x400 @ y=320,  scrollFactor 1.0, depth  -50
+ *   near   — 1280x450 @ y=45,   scrollFactor 0.5, depth  -10
  *
  * Asset keys are derived from the arena background key:
  *   `${bgKey}_far`, `${bgKey}_near`, `${bgKey}_ground`.
@@ -18,8 +18,8 @@
 
 const LAYERS = [
   { name: 'far',    width: 1280, height: 460, y: 0,   scrollFactor: 0.2, depth: -100, placeholder: 0x2a2a40 },
-  { name: 'near',   width: 1280, height: 300, y: 160, scrollFactor: 0.5, depth:  -50, placeholder: 0x3a3a50 },
-  { name: 'ground', width: 1280, height: 280, y: 440, scrollFactor: 1.0, depth:  -10, placeholder: 0x1a1a24 },
+  { name: 'ground', width: 1280, height: 400, y: 320, scrollFactor: 1.0, depth:  -50, placeholder: 0x1a1a24 },
+  { name: 'near',   width: 1280, height: 450, y:  45, scrollFactor: 0.5, depth:  -10, placeholder: 0x3a3a50 },
 ]
 
 export default class Parallax {
