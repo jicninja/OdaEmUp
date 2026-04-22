@@ -26,6 +26,7 @@ export const ASSET_MANIFEST = {
     { key: 'arena_rooftop_ground', path: 'arena_rooftop_ground.png', optional: true },
     { key: 'hud_heart', path: 'hud_heart.png', optional: true },
     { key: 'arrow_next', path: 'arrow_next.png', optional: true },
+    { key: 'gameover_bg', path: 'gameover.jpg', optional: true },
   ],
   audio: [
     { key: 'swing', path: 'sfx/swing.wav', optional: true },

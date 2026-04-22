@@ -15,39 +15,27 @@ export default class GameOverScene extends Phaser.Scene {
   }
 
   create() {
-    const { wave, kills, reason } = this.runData
+    const { wave, kills } = this.runData
 
-    // Background: flat black rect covering full canvas
+    // Fondo negro + gameover.jpg como "título" centrado arriba (no full-screen).
+    // La imagen se escala para caber dentro de una caja ~560x260 preservando
+    // aspect ratio, así funciona con cualquier proporción del JPG.
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 1.0)
+    if (this.textures.exists('gameover_bg')) {
+      const img = this.add.image(640, 200, 'gameover_bg').setOrigin(0.5)
+      const tex = this.textures.get('gameover_bg').getSourceImage()
+      const maxW = 560
+      const maxH = 260
+      const scale = Math.min(maxW / tex.width, maxH / tex.height, 1)
+      img.setScale(scale)
+    }
 
     // Camera fade in
     this.cameras.main.fadeIn(500, 0, 0, 0)
 
-    // Title "GAME OVER"
-    this.add
-      .text(640, 200, 'GAME OVER', {
-        fontFamily: 'monospace',
-        fontSize: '96px',
-        fontStyle: 'bold',
-        color: '#ff4444',
-        stroke: '#000000',
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5)
-
-    // Subtitle (reason)
-    const reasonText = this._reasonToSubtitle(reason)
-    this.add
-      .text(640, 260, reasonText, {
-        fontFamily: 'monospace',
-        fontSize: '24px',
-        color: '#cccccc',
-      })
-      .setOrigin(0.5)
-
     // Stats block
     this.add
-      .text(640, 340, `WAVE REACHED: ${wave}`, {
+      .text(640, 370, `WAVE REACHED: ${wave}`, {
         fontFamily: 'monospace',
         fontSize: '32px',
         color: '#ffffff',
@@ -55,7 +43,7 @@ export default class GameOverScene extends Phaser.Scene {
       .setOrigin(0.5)
 
     this.add
-      .text(640, 390, `ENEMIES DEFEATED: ${kills}`, {
+      .text(640, 420, `ENEMIES DEFEATED: ${kills}`, {
         fontFamily: 'monospace',
         fontSize: '32px',
         color: '#ffffff',
@@ -93,12 +81,4 @@ export default class GameOverScene extends Phaser.Scene {
     })
   }
 
-  _reasonToSubtitle(reason) {
-    switch (reason) {
-      case 'KO':
-        return 'Defeated in battle'
-      default:
-        return 'Defeated in battle'
-    }
-  }
 }

@@ -9,8 +9,11 @@ import { EVENTS } from '../utils/eventBus.js'
 // directly here, but importing keeps the module graph consistent with the brief.
 void MILESTONES
 
-const SPAWN_X_LEFT = -32
-const SPAWN_X_RIGHT = 1312
+// Spawn dentro del rango clampeado por Enemy.update (X ∈ [64, 1216],
+// Y ∈ [440, 700]) para que nunca exista un enemigo fuera de pantalla,
+// ni siquiera durante el primer frame previo al clamp.
+const SPAWN_X_LEFT = 80
+const SPAWN_X_RIGHT = 1200
 const SPAWN_Y_MIN = 440
 const SPAWN_Y_MAX = 700
 const FIRST_SPAWN_DELAY_MS = 300
@@ -169,12 +172,14 @@ export default class WaveManager {
   _onEnemyKilled() {
     if (!this.waveActive) return
     this.killedThisWave += 1
-    // Enemy._die() emits ENEMY_KILLED synchronously but the sprite stays
-    // `active` for DEATH_FADE_MS while the alpha tween runs, so countActive
-    // still includes the one that just died. Subtract it so the last kill of
-    // the wave actually triggers _clearWave().
+    // Enemy._die() emits ENEMY_KILLED synchronously pero el sprite queda
+    // `active` durante DEATH_FADE_MS mientras corre el tween de alpha.
+    // Contar por `isAlive` (que _die ya seteó en false) en vez de countActive
+    // maneja correctamente el caso de varios enemigos muriendo dentro del
+    // mismo fade window — antes `countActive - 1` sólo descontaba uno y
+    // dejaba la wave colgada.
     const aliveCount = this.scene.enemies
-      ? Math.max(0, this.scene.enemies.countActive(true) - 1)
+      ? this.scene.enemies.getChildren().filter((e) => e.isAlive).length
       : 0
     if (this.pendingSpawns === 0 && aliveCount === 0) {
       this._clearWave()
