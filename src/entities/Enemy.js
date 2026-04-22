@@ -95,6 +95,12 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this._spawnedAt = scene.time.now
     this._stateEnteredAt = scene.time.now
     this._attackPhase = null
+    // Pending TimerEvents de la cadena windup → active → recover → idle.
+    // Se cancelan en _die() y al entrar a HURT; si no, los callbacks siguen
+    // llegando cuando el enemigo ya cambió de estado y, pese a los guards
+    // de fase, abren ventanas donde una nueva hitbox podría spawnearse
+    // fuera de tiempo.
+    this._attackTimers = []
 
     // Sombra proyectada: mismo sprite, achatado y espejado en Y, tintado
     // en negro con transparencia. Se sincroniza frame/flip en update().
@@ -217,21 +223,21 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this._playReskinAnim('attack')
     if (this._windupTell) {
       this.setTint(TINT_TANK_WINDUP)
-      this.scene.time.delayedCall(450, () => {
+      this._queueAttackTimer(450, () => {
         if (this.active && this.baseTint != null && this.state !== 'DEATH') {
           this.setTint(this.baseTint)
         }
       })
     }
 
-    this.scene.time.delayedCall(this.attackWindup, () => {
+    this._queueAttackTimer(this.attackWindup, () => {
       if (!this.isAlive || this.state !== 'ATTACK') return
       this._attackPhase = 'ACTIVE'
       this._spawnAttackHitbox()
-      this.scene.time.delayedCall(this.attackActive, () => {
+      this._queueAttackTimer(this.attackActive, () => {
         if (!this.isAlive || this.state !== 'ATTACK') return
         this._attackPhase = 'RECOVER'
-        this.scene.time.delayedCall(this.attackRecover, () => {
+        this._queueAttackTimer(this.attackRecover, () => {
           if (!this.isAlive || this.state !== 'ATTACK') return
           this._attackPhase = null
           this.nextAttackAt = this.scene.time.now + this.attackCooldown
@@ -239,6 +245,18 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
         })
       })
     })
+  }
+
+  _queueAttackTimer(delay, fn) {
+    const evt = this.scene.time.delayedCall(delay, fn)
+    this._attackTimers.push(evt)
+  }
+
+  _cancelAttackTimers() {
+    for (const evt of this._attackTimers) {
+      if (evt && typeof evt.remove === 'function') evt.remove(false)
+    }
+    this._attackTimers.length = 0
   }
 
   _spawnAttackHitbox() {
@@ -273,6 +291,7 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this.iframesUntil = now + this.iframesMs
     this._setState('HURT', now)
     this._attackPhase = null
+    this._cancelAttackTimers()
 
     this.setTintFill(0xffffff)
     this.scene.time.delayedCall(80, () => {
@@ -310,6 +329,7 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
   _die() {
     this.isAlive = false
     this._setState('DEATH')
+    this._cancelAttackTimers()
     this._playReskinAnim('death')
     this.scene.events.emit(EVENTS.ENEMY_KILLED, {
       type: this.type,
