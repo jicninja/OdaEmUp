@@ -37,7 +37,7 @@ const DEFAULTS = {
   attackWindup: 180,
   attackActive: 100,
   attackRecover: 200,
-  attackRange: 40,
+  attackRange: 72,
   attackCooldown: 700,
   knockbackOnHit: 20,
   iframesMs: 600,
@@ -46,6 +46,7 @@ const DEFAULTS = {
   type: 'enemy',
   scale: 1,
   attackTimeScale: 1,
+  walkTimeScale: 1,
   windupTell: false,
 }
 
@@ -64,6 +65,7 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     if (cfg.tint != null) this.setTint(cfg.tint)
     this._usesEnemySheets = textureKey === 'enemy_idle'
     this._attackTimeScale = cfg.attackTimeScale
+    this._walkTimeScale = cfg.walkTimeScale
     this._windupTell = cfg.windupTell
     if (this._usesEnemySheets && scene.anims.exists('enemy-idle')) {
       this.anims.play('enemy-idle', true)
@@ -189,17 +191,24 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   _chargeX(player, dt, time) {
-    this._playReskinAnim('walk')
     const dx = player.x - this.x
     const dy = player.y - this.y
     if (Math.abs(dy) > Z_REALIGN_THRESHOLD) {
       this._setState('ALIGN_Z', time)
       return
     }
-    if (Math.abs(dx) <= this.attackRange && Math.abs(dy) <= 32 && time >= this.nextAttackAt) {
-      this._startAttack(time)
+    // Once within attack reach, stop moving. Without this the enemy
+    // would keep walking forward while the attack is on cooldown,
+    // cross the player, and oscillate around them flipping facing.
+    if (Math.abs(dx) <= this.attackRange) {
+      if (Math.abs(dy) <= 32 && time >= this.nextAttackAt) {
+        this._startAttack(time)
+        return
+      }
+      this._playReskinAnim('idle')
       return
     }
+    this._playReskinAnim('walk')
     this.x += Math.sign(dx) * this.speed * dt
   }
 
@@ -211,6 +220,8 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     this.anims.play(key, true)
     if (stateKey === 'attack') {
       this.anims.timeScale = this._attackTimeScale
+    } else if (stateKey === 'walk') {
+      this.anims.timeScale = this._walkTimeScale
     } else {
       this.anims.timeScale = 1
     }

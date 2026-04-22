@@ -11,7 +11,7 @@ export default class Runner extends Enemy {
       attackWindup: 120,
       attackActive: 100,
       attackRecover: 150,
-      attackRange: 40,
+      attackRange: 64,
       attackCooldown: 600,
       knockbackOnHit: 20,
       iframesMs: 600,
