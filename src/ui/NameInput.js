@@ -1,15 +1,16 @@
-const HTML = `
+function buildHtml(width) {
+  return `
 <div style="
   font-family: monospace;
   background: rgba(0,0,0,0.88);
   border: 2px solid #ffffff;
-  padding: 18px 22px;
+  padding: 14px 16px;
   color: #ffffff;
-  width: 420px;
+  width: ${width}px;
   box-sizing: border-box;
   text-align: center;
 ">
-  <div style="font-size:16px; margin-bottom: 10px;">ENTER YOUR NAME</div>
+  <div style="font-size:14px; margin-bottom: 8px;">ENTER YOUR NAME</div>
   <input id="lb-name-input"
     type="text"
     maxlength="12"
@@ -17,9 +18,9 @@ const HTML = `
     spellcheck="false"
     style="
       width: 100%;
-      padding: 8px 10px;
+      padding: 6px 8px;
       font-family: monospace;
-      font-size: 22px;
+      font-size: 18px;
       text-align: center;
       background: #000000;
       color: #ffe800;
@@ -27,21 +28,23 @@ const HTML = `
       outline: none;
       text-transform: uppercase;
       letter-spacing: 2px;
+      box-sizing: border-box;
     " />
-  <div style="margin-top: 10px; font-size: 12px; color:#888;">
-    A-Z 0-9 space - &middot; Enter to confirm &middot; Esc for ANON
+  <div style="margin-top: 8px; font-size: 11px; color:#888;">
+    A-Z 0-9 space - &middot; Enter &middot; Esc=ANON
   </div>
 </div>
 `
+}
 
 export default class NameInput {
-  constructor(scene, { x, y, onConfirm }) {
+  constructor(scene, { x, y, width = 300, onConfirm }) {
     this.scene = scene
     this.onConfirm = onConfirm
     this._confirmed = false
     this._prevKeyboardEnabled = scene.input.keyboard.enabled
 
-    this.dom = scene.add.dom(x, y).createFromHTML(HTML)
+    this.dom = scene.add.dom(x, y).createFromHTML(buildHtml(width))
     this.input = this.dom.getChildByID('lb-name-input')
     this.input.value = ''
 

@@ -1,5 +1,8 @@
 const ROWS = 10
 const ROW_H = 22
+// Visual width of a rendered row at 18px monospace, including a bit of
+// breathing room. Kept in one place so the NameInput can match it.
+export const PANEL_WIDTH_PX = 300
 const FONT = { fontFamily: 'monospace', fontSize: '18px', color: '#ffffff' }
 const TITLE_FONT = {
   fontFamily: 'monospace',

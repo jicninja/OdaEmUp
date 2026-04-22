@@ -9,11 +9,14 @@ import {
 import {
   renderLeaderboardPanel,
   pickHighlightKey,
+  PANEL_WIDTH_PX,
 } from '../ui/LeaderboardPanel.js'
 import NameInput from '../ui/NameInput.js'
 
-const PANEL_X = 720
+const PANEL_X = 800
 const PANEL_Y = 390
+const INPUT_CENTER_X = PANEL_X + PANEL_WIDTH_PX / 2
+const INPUT_Y = 300
 
 export default class GameOverScene extends Phaser.Scene {
   constructor() {
@@ -100,8 +103,9 @@ export default class GameOverScene extends Phaser.Scene {
       this._submitFlow(stored)
     } else {
       this._nameInput = new NameInput(this, {
-        x: 960,
-        y: 300,
+        x: INPUT_CENTER_X,
+        y: INPUT_Y,
+        width: PANEL_WIDTH_PX,
         onConfirm: (name) => {
           setStoredName(name)
           this._submitFlow(name)
