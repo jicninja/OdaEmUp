@@ -50,7 +50,7 @@ export default class CombatSystem {
     const player = hitbox === a ? b : a
     if (!hitbox || !player || !hitbox.impactedSet) return
     if (!hitbox.active || !player.active) return
-    if (player.iframes || player.state === 'DEATH') return
+    if (this.scene.time.now < player.iframesUntil || player.state === 'DEATH') return
     if (hitbox.impactedSet.has(player)) return
 
     const attacker = hitbox.ownerRef
@@ -115,7 +115,11 @@ export default class CombatSystem {
     const enemy = hitbox === a ? b : a
     if (!hitbox || !enemy || !hitbox.impactedSet) return
     if (!hitbox.active || !enemy.active) return
-    if (enemy.iframes || enemy.state === 'DEAD') return
+    // Enemy usa iframesUntil (no un bool `iframes`) y su estado de muerte
+    // es 'DEATH', no 'DEAD'. El guard previo nunca matcheaba y dejaba que
+    // los FX de impacto + hitstop se dispararan sobre enemigos en iframes
+    // y durante los 300 ms del fade de muerte.
+    if (this.scene.time.now < enemy.iframesUntil || !enemy.isAlive) return
     if (hitbox.impactedSet.has(enemy)) return
 
     const attacker = hitbox.ownerRef

@@ -19,7 +19,10 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.state = 'IDLE'
     this.facing = 1
     this.frozen = false
-    this.iframes = false
+    // Timestamp (scene.time.now) hasta el cual el player es invulnerable.
+    // `0` = nunca tuvo iframes. Mismo formato que Enemy.iframesUntil —
+    // unifica el guard que hace CombatSystem._onHit / _onEnemyHitPlayer.
+    this.iframesUntil = 0
     this._nextDustAt = 0
 
     // Sombra proyectada: mismo sprite, achatado y espejado en Y, tintado
@@ -126,7 +129,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
   }
 
   takeDamage(amount, fromX, fromY) {
-    if (this.iframes || this.state === 'DEATH') return
+    if (this.scene.time.now < this.iframesUntil || this.state === 'DEATH') return
 
     this.hp = Math.max(0, this.hp - amount)
     this.scene.events.emit(EVENTS.PLAYER_TOOK_DAMAGE, {
@@ -150,7 +153,8 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.y = Phaser.Math.Clamp(this.y, WORLD_Y_MIN, WORLD_Y_MAX)
 
     this.state = 'HURT'
-    this.iframes = true
+    const IFRAMES_MS = 600
+    this.iframesUntil = this.scene.time.now + IFRAMES_MS
 
     this.setTintFill(TINT_HURT)
     this.scene.tweens.add({
@@ -161,9 +165,8 @@ export default class Player extends Phaser.GameObjects.Sprite {
       duration: 100,
     })
 
-    this.scene.time.delayedCall(600, () => {
+    this.scene.time.delayedCall(IFRAMES_MS, () => {
       if (!this.active) return
-      this.iframes = false
       this.alpha = 1
       this.clearTint()
       if (this.hp > 0 && this.state !== 'DEATH') {
