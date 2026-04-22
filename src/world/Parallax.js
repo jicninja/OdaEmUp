@@ -16,11 +16,30 @@
  * this module is wired in before M4 loads the real art.
  */
 
+// `mirror: true` genera una textura espejada horizontalmente y la usa
+// como tile. Así la repetición es continua (la copia flipped conecta con
+// la original por el borde), evitando el corte visible cuando el parallax
+// desfasa la capa.
 const LAYERS = [
-  { name: 'far',    width: 1280, height: 460, y: 0,   scrollFactor: 0.2, depth: -100, placeholder: 0x2a2a40 },
-  { name: 'ground', width: 1280, height: 400, y: 320, scrollFactor: 1.0, depth:  -50, placeholder: 0x1a1a24 },
-  { name: 'near',   width: 1280, height: 450, y:  45, scrollFactor: 0.5, depth:  -10, placeholder: 0x3a3a50 },
+  { name: 'far',    width: 1280, height: 460, y: 0,   scrollFactor: 0.2, depth: -100, placeholder: 0x2a2a40, mirror: false },
+  { name: 'ground', width: 1280, height: 400, y: 320, scrollFactor: 1.0, depth:  -50, placeholder: 0x1a1a24, mirror: true  },
+  { name: 'near',   width: 1280, height: 450, y:  45, scrollFactor: 0.5, depth:  -10, placeholder: 0x3a3a50, mirror: true  },
 ]
+
+// Referencias para calcular el offset de parallax atado al jugador. Centro
+// X = mitad del área del arena; centro Y = punto medio del rango caminable.
+const PLAYER_REF_X = 640
+const PLAYER_REF_Y = 570
+
+// Intensidad por capa. El `far` apenas se despega, el `near` se desliza un
+// poco más en sentido contrario al jugador (parallax clásico: lo cercano
+// parece moverse más rápido). El `ground` queda anclado al plano del
+// jugador — la cámara no scrollea durante el gameplay.
+const PARALLAX = {
+  far:    { x: 0.025, y: 0 },
+  near:   { x: -0.05, y: 0 },
+  ground: { x: -0.05, y: 0 },
+}
 
 export default class Parallax {
   /**
@@ -30,10 +49,20 @@ export default class Parallax {
   constructor(scene, bgKey) {
     this.scene = scene
     this.bgKey = bgKey
+    this.player = null
     this.far = null
     this.near = null
     this.ground = null
     this._build(bgKey)
+  }
+
+  /**
+   * Ata el parallax al jugador. Llamado desde GameScene una vez creado el
+   * Player (el Parallax se instancia antes para respetar el orden de depth).
+   * @param {Phaser.GameObjects.Sprite} player
+   */
+  setPlayer(player) {
+    this.player = player
   }
 
   /**
@@ -47,14 +76,25 @@ export default class Parallax {
   }
 
   /**
-   * Per-frame tick. Reserved for idle parallax scrolling of the far/near
-   * layers; currently a no-op placeholder for Fase A.
+   * Per-frame tick. Desplaza `tilePositionX/Y` de las capas en función de
+   * la posición del jugador respecto al centro del arena. Sin jugador o
+   * con capas placeholder (Rectangle) es un no-op silencioso.
    * @param {number} dt
    */
   update(dt) {
-    // no-op: idle parallax drift will be enabled in Fase B once real
-    // textures are loaded and tilePositionX produces a visible effect.
     void dt
+    if (!this.player) return
+
+    const dx = this.player.x - PLAYER_REF_X
+    const dy = this.player.y - PLAYER_REF_Y
+
+    for (const name of ['far', 'near', 'ground']) {
+      const go = this[name]
+      if (!go || go.tilePositionX === undefined) continue
+      const k = PARALLAX[name]
+      go.tilePositionX = -dx * k.x
+      go.tilePositionY = -dy * k.y
+    }
   }
 
   /**
@@ -73,12 +113,13 @@ export default class Parallax {
       let go
 
       if (this.scene.textures.exists(key)) {
+        const tileKey = layer.mirror ? this._ensureMirroredTexture(key) : key
         go = this.scene.add.tileSprite(
           centerX,
           centerY,
           layer.width,
           layer.height,
-          key,
+          tileKey,
         )
       } else {
         // eslint-disable-next-line no-console
@@ -100,6 +141,39 @@ export default class Parallax {
 
       this[layer.name] = go
     }
+  }
+
+  /**
+   * Genera una textura 2×ancho con la imagen original seguida de su
+   * reflejo horizontal, y la registra en `scene.textures` con la clave
+   * `${srcKey}__mirror`. Así el TileSprite puede repetir sin mostrar
+   * cortes en los bordes izquierdo/derecho. Idempotente: reutiliza la
+   * textura ya generada si existe.
+   * @param {string} srcKey
+   * @returns {string} clave de la textura espejada (o `srcKey` si falla)
+   */
+  _ensureMirroredTexture(srcKey) {
+    const mirrorKey = `${srcKey}__mirror`
+    const textures = this.scene.textures
+    if (textures.exists(mirrorKey)) return mirrorKey
+
+    const src = textures.get(srcKey).getSourceImage()
+    if (!src || !src.width || !src.height) return srcKey
+
+    const w = src.width
+    const h = src.height
+    const canvas = textures.createCanvas(mirrorKey, w * 2, h)
+    if (!canvas) return srcKey
+
+    const ctx = canvas.getContext()
+    ctx.drawImage(src, 0, 0)
+    ctx.save()
+    ctx.translate(w * 2, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(src, 0, 0)
+    ctx.restore()
+    canvas.refresh()
+    return mirrorKey
   }
 
   _destroyLayers() {

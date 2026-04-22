@@ -11,20 +11,14 @@ export default class PreloadScene extends Phaser.Scene {
 
     this.add.rectangle(width / 2, height / 2, width, height, 0x000000).setOrigin(0.5)
 
-    let introVideo = null
-    if (this.cache.video && this.cache.video.has('intro_video')) {
-      introVideo = this.add.video(width / 2, height / 2 - 120, 'intro_video').setOrigin(0.5)
-      introVideo.setMute(true)
-      const maxWidth = 900
-      const maxHeight = 420
-      introVideo.on('play', () => {
-        const w = introVideo.width || introVideo.displayWidth
-        const h = introVideo.height || introVideo.displayHeight
-        if (!w || !h) return
-        const scale = Math.min(maxWidth / w, maxHeight / h, 1)
-        introVideo.setDisplaySize(w * scale, h * scale)
-      })
-      introVideo.play(false)
+    // Logo de Odaclick visible durante la carga. Se precargó en BootScene
+    // para que ya esté disponible cuando arranca PreloadScene.
+    if (this.textures.exists('odaclick_logo')) {
+      const logo = this.add.image(width / 2, height / 2 - 120, 'odaclick_logo').setOrigin(0.5)
+      const maxWidth = 600
+      const maxHeight = 360
+      const scale = Math.min(maxWidth / logo.width, maxHeight / logo.height, 1) * 1.5
+      logo.setScale(scale)
     }
 
     const barY = height / 2 + 180
@@ -40,11 +34,13 @@ export default class PreloadScene extends Phaser.Scene {
     const barHeight = 20
     const barX = width / 2 - barWidth / 2
 
+    // Cyan Odaclick para la barra de carga y su borde.
+    const ODA_CYAN = 0x00c8ff
     const border = this.add
       .rectangle(width / 2, barY, barWidth + 4, barHeight + 4)
-      .setStrokeStyle(2, 0xffffff)
+      .setStrokeStyle(2, ODA_CYAN)
     const fill = this.add
-      .rectangle(barX, barY, 1, barHeight, 0xffe800)
+      .rectangle(barX, barY, 1, barHeight, ODA_CYAN)
       .setOrigin(0, 0.5)
 
     this.load.on('progress', (p) => {
@@ -84,6 +80,6 @@ export default class PreloadScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('TitleScene')
+    this.scene.start('SplashScene')
   }
 }

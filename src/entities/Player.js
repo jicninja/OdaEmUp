@@ -78,13 +78,14 @@ export default class Player extends Phaser.GameObjects.Sprite {
 
   _syncShadow() {
     if (!this.shadow) return
-    this.shadow.setPosition(this.x, this.y)
+    // Offset vertical: la sombra queda clavada unos píxeles por encima de
+    // los pies reales del player. Con setScale(1, -0.4) toda la silueta
+    // se proyecta hacia arriba desde este punto.
+    this.shadow.setPosition(this.x, this.y - 24)
     this.shadow.setDepth(this.y - 1)
     this.shadow.setTexture(this.texture.key)
     if (this.frame) this.shadow.setFrame(this.frame.name)
     this.shadow.setFlipX(this.flipX)
-    // Pivote de la sombra un pelín más arriba que el del sprite real para
-    // que la "base" de la silueta proyectada coincida con los pies.
     this.shadow.setOrigin(this.originX, this.originY - 0.12)
   }
 

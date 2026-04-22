@@ -33,9 +33,10 @@ export const ASSET_MANIFEST = {
     { key: 'hit', path: 'sfx/hit.wav', optional: true },
     { key: 'player_hurt', path: 'sfx/player_hurt.wav', optional: true },
     { key: 'enemy_death', path: 'sfx/enemy_death.wav', optional: true },
-    { key: 'wave_start', path: 'sfx/wave_start.wav', optional: true },
+    { key: 'wave_start', path: 'sfx/wave_start.mp3', optional: true },
     { key: 'game_over', path: 'sfx/game_over.wav', optional: true },
-    { key: 'bgm_main', path: 'audio/bgm_main.wav', optional: true },
+    { key: 'bgm_main', path: 'audio/bgm_main.mp3', optional: true },
+    { key: 'bgm_menu', path: 'audio/menu.mp3', optional: true },
   ],
   fonts: [],
 }

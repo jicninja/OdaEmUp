@@ -67,18 +67,17 @@ export default class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
 
-    // Input handlers with debounce
-    this.input.keyboard.on('keydown-R', () => {
+    // Input handlers with debounce + fade out antes de cambiar escena.
+    const transitionTo = (target) => {
       if (this._transitioned) return
       this._transitioned = true
-      this.scene.start('GameScene')
-    })
-
-    this.input.keyboard.on('keydown-T', () => {
-      if (this._transitioned) return
-      this._transitioned = true
-      this.scene.start('TitleScene')
-    })
+      this.cameras.main.fadeOut(400, 0, 0, 0)
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.scene.start(target)
+      })
+    }
+    this.input.keyboard.on('keydown-R', () => transitionTo('GameScene'))
+    this.input.keyboard.on('keydown-T', () => transitionTo('TitleScene'))
   }
 
 }

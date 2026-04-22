@@ -8,6 +8,46 @@ export default class TitleScene extends Phaser.Scene {
   create() {
     this._started = false
     this.bg = null
+    this._menuBgm = null
+
+    this.cameras.main.fadeIn(400, 0, 0, 0)
+
+    // Si venimos desde GameOver, puede seguir viva la música del juego:
+    // cortarla para no pisarse con el BGM del menú.
+    const lingeringGameBgm = this.sound.get('bgm_main')
+    if (lingeringGameBgm && lingeringGameBgm.isPlaying) {
+      lingeringGameBgm.stop()
+    }
+
+    // BGM del menú: SplashScene lo arranca tras la primera interacción
+    // del usuario (necesaria para desbloquear el AudioContext). Acá lo
+    // reutilizamos si ya existe; si no (p.ej. navegación directa a
+    // TitleScene), lo creamos como fallback.
+    const existing = this.sound.get('bgm_menu')
+    if (existing) {
+      this._menuBgm = existing
+      if (!existing.isPlaying) existing.play()
+    } else if (this.cache.audio.has('bgm_menu')) {
+      this._menuBgm = this.sound.add('bgm_menu', { volume: 0.4, loop: true })
+      if (this.sound.locked) {
+        this.sound.once(Phaser.Sound.Events.UNLOCKED, () => {
+          if (this._menuBgm && !this._menuBgm.isPlaying) this._menuBgm.play()
+        })
+      } else {
+        this._menuBgm.play()
+      }
+    }
+
+    // Al salir de la escena cortamos cualquier tween pendiente y paramos
+    // el BGM (por si el fade aún no completó, p.ej. shutdown forzado).
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this._menuBgm) {
+        this.tweens.killTweensOf(this._menuBgm)
+        if (this._menuBgm.isPlaying) this._menuBgm.stop()
+        this._menuBgm.destroy()
+        this._menuBgm = null
+      }
+    })
 
     const cx = 640
     const cy = 360
@@ -90,7 +130,22 @@ export default class TitleScene extends Phaser.Scene {
   _handleStart() {
     if (this._started) return
     this._started = true
-    this.scene.start('GameScene')
+
+    // Fade out visual + fade out de BGM en paralelo. El scene.start se
+    // dispara al terminar el fade de cámara. GameScene hace su propio
+    // fadeIn al cargar.
+    this.cameras.main.fadeOut(500, 0, 0, 0)
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      if (this._menuBgm) this._menuBgm.stop()
+      this.scene.start('GameScene')
+    })
+    if (this._menuBgm && this._menuBgm.isPlaying) {
+      this.tweens.add({
+        targets: this._menuBgm,
+        volume: 0,
+        duration: 500,
+      })
+    }
   }
 
   update(time, delta) {

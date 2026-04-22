@@ -41,16 +41,23 @@ export default class AudioManager {
 
     this.scene.events.on('postupdate', this._postUpdateHandler)
 
-    if (this.scene.cache.audio.has('bgm_main') && !this._bgm) {
+    // BGM del juego: el SoundManager es global al Game, no a la Scene,
+    // así que si `bgm_main` ya existe de una corrida previa lo reusamos
+    // y lo rebobinamos (requisito: al reintentar, la música arranca de
+    // cero). Si no existe, lo creamos. En ambos casos queda vivo tras
+    // `shutdown` para que GameOverScene siga escuchando la música.
+    const existing = this.scene.sound.get('bgm_main')
+    if (existing) {
+      this._bgm = existing
+      this._bgm.stop()
+      this._bgm.play()
+    } else if (this.scene.cache.audio.has('bgm_main')) {
       this._bgm = this.scene.sound.add('bgm_main', { volume: 0.3, loop: true })
       this._bgm.play()
     }
     this.scene.events.on('pause', this._onScenePause)
     this.scene.events.on('resume', this._onSceneResume)
     this.scene.events.once('shutdown', this._onSceneShutdown)
-    this.scene.events.once(EVENTS.PLAYER_DIED, () => {
-      this._bgm?.stop()
-    })
 
     return this
   }
@@ -63,10 +70,9 @@ export default class AudioManager {
     this.scene.events.off('postupdate', this._postUpdateHandler)
     this.scene.events.off('pause', this._onScenePause)
     this.scene.events.off('resume', this._onSceneResume)
-    if (this._bgm) {
-      this._bgm.stop()
-      this._bgm.destroy()
-      this._bgm = null
-    }
+    // NO detenemos ni destruimos `_bgm`: queremos que la música del juego
+    // siga sonando en GameOverScene. La corta TitleScene al volver, o
+    // la reinicia el próximo `bind()` al retry.
+    this._bgm = null
   }
 }

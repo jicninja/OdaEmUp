@@ -40,6 +40,9 @@ export default class GameScene extends Phaser.Scene {
     this.player = new Player(this, 200, 570)
     // Now that the player exists, register enemyHitboxes × player overlap.
     this.combat.bindPlayer(this.player)
+    // Ata el parallax al jugador para que las capas far/near se desplacen
+    // sutilmente según la posición del personaje.
+    this.parallax.setPlayer(this.player)
 
     this.arena = new ArenaController(this, this.player)
     // Rollover only on milestone waves (every tierWaveSize waves).
@@ -85,6 +88,7 @@ export default class GameScene extends Phaser.Scene {
     const dt = delta / 1000
     this.player.update(dt, this.inputManager)
     this.arena.update()
+    if (this.parallax) this.parallax.update(dt)
     if (this.waveManager) this.waveManager.update(time, delta)
     if (this.inputManager.isDebugHurtJustDown()) {
       this.player.takeDamage(15, this.player.x + 100, this.player.y)

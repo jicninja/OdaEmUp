@@ -7,6 +7,9 @@ export default class BootScene extends Phaser.Scene {
 
   preload() {
     this.load.video('intro_video', 'OdaEmUp.mp4', true)
+    // Cargado acá (y no en PreloadScene) para poder mostrarlo DURANTE
+    // la barra de carga de PreloadScene.
+    this.load.image('odaclick_logo', 'odaclick.jpg')
   }
 
   create() {
