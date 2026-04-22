@@ -23,7 +23,7 @@ import { WAVE_CONFIG } from './waves.js'
 export const MILESTONES = Object.freeze([
   Object.freeze({
     id: 'alley',
-    label: 'Back Alley',
+    label: 'Graveyard',
     bgKey: 'arena_alley',
     enemyMixBias: Object.freeze({ runner: 0.1, tank: -0.1 }),
   }),
