@@ -55,9 +55,9 @@ Stateless functional module. No class.
   - Returns array on success, `null` on any failure (network, non-2xx, parse).
 
 - `submitScore({ name, kills, wave }) -> Promise<boolean>`
-  - POST `${URL}/rest/v1/leaderboard` with JSON body.
+  - POST `${URL}/rest/v1/leaderboard` with JSON body as a **single object** `{ name, kills, wave }` (not an array).
   - Headers as above plus `Content-Type: application/json`, `Prefer: return=minimal`.
-  - Client sanitization: uppercase, strip invalid chars, clamp to 12, fallback to `ANON` if empty.
+  - Client sanitization: uppercase, strip invalid chars, clamp to 12, fallback to `ANON` if empty. `ANON` fits the `1..12` length constraint and matches the allowed charset.
   - Returns `true` on 2xx, `false` otherwise.
 
 - `getStoredName() -> string | null` — reads `localStorage.getItem('odaemup:playerName')`.
@@ -73,19 +73,24 @@ Phaser DOM overlay positioned over the Game Over center column.
 - Styling: black semi-transparent background, white border, monospace, consistent with existing HUD.
 - `input` event handler sanitizes live: `value.toUpperCase().replace(/[^A-Z0-9 \-]/g, '').slice(0, 12)`.
 - Enter / OK-click confirms (fires `onConfirm(name)`), Escape fires `onConfirm('ANON')`.
-- While focused, input captures keys so R / T from GameOverScene do not fire; once dismissed, those shortcuts work again.
+- **Key-capture mechanism (explicit):** on `show()` the overlay sets `scene.input.keyboard.enabled = false` so Phaser listeners (R, T on GameOver; L on Title) do not fire while the input is mounted. On `destroy()` it restores `scene.input.keyboard.enabled = true`. Enter/Escape are handled via DOM `keydown` listeners on the input element itself, independent of Phaser.
+- Auto-focuses its `<input>` on mount.
 - Exposes `show()`, `destroy()`.
 
 ## GameOverScene integration
 
 On `create()` after stats are rendered:
 
-1. Draw a placeholder leaderboard panel on the right half (title `LEADERBOARD`, 10 blank rows).
-2. Fire `fetchTop()` immediately; update the panel when it resolves.
+1. Draw a placeholder leaderboard panel on the right half (title `LEADERBOARD`, 10 rows rendered as `##  —            ——   W——` dashes so the initial layout matches the loaded layout exactly).
+2. Fire `fetchTop()` immediately. Its result is written only to a local `latestTop` variable; the panel is NOT repainted from this call if a submit has already completed in the meantime (see flag below).
 3. If `getStoredName()` returns a value → call `submitScore` directly with it.
 4. Else → mount `NameInput`; on confirm, `setStoredName(name)` and `submitScore`.
-5. After submit resolves, re-run `fetchTop()` and redraw the panel. Highlight the just-submitted row (matching `name + kills + wave`) in yellow if present.
+5. After submit resolves, always run a fresh `fetchTop()` and redraw the panel from its result. This is authoritative and supersedes the step-2 result.
 6. On any failure show `— could not load —` (fetch) or `— offline —` (submit) in the panel footer. Never block navigation.
+
+**Race rule:** a boolean `_submitDone` starts `false`. Step 2's fetch, on resolve, paints only if `_submitDone === false`. Step 5's fetch sets `_submitDone = true` before painting and always paints its own result. This guarantees the final visible panel reflects the state after the user's own submit, regardless of which fetch finishes first.
+
+**Highlight rule:** after step 5's fetch, highlight at most ONE row — the most recent row (largest `created_at`) whose `name`, `kills`, and `wave` all match the submitted values. If no row matches, highlight nothing. `created_at` stays in the `select=` list specifically to support this tiebreaker.
 
 Guard `_submitted` flag prevents double submits if the scene is re-entered or `create()` runs twice.
 
@@ -94,6 +99,7 @@ Guard `_submitted` flag prevents double submits if the scene is re-entered or `c
 - Add a subtle hint text below `PRESS SPACE TO START`: `PRESS L FOR LEADERBOARD`.
 - Pressing `L` opens a modal overlay using the same render function as Game Over's panel; Escape closes.
 - The overlay darkens the background and disables Space/Enter start until closed.
+- **Hotkey behavior while overlay is open:** `L` is a no-op (does not toggle, does not reopen); only `Escape` closes. Space/Enter are ignored. Once closed, `L` can reopen it.
 
 ## Layout
 
