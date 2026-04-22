@@ -1,5 +1,6 @@
 import { WAVE_CONFIG } from '../config/waves.js'
 import { MILESTONES, getMilestoneForWave } from '../config/MilestoneTemplates.js'
+import { WORLD_X_MIN, WORLD_X_MAX, WORLD_Y_MIN, WORLD_Y_MAX } from '../config/world.js'
 import Runner from '../entities/Runner.js'
 import Tank from '../entities/Tank.js'
 import { EVENTS } from '../utils/eventBus.js'
@@ -9,13 +10,13 @@ import { EVENTS } from '../utils/eventBus.js'
 // directly here, but importing keeps the module graph consistent with the brief.
 void MILESTONES
 
-// Spawn dentro del rango clampeado por Enemy.update (X ∈ [64, 1216],
-// Y ∈ [440, 700]) para que nunca exista un enemigo fuera de pantalla,
-// ni siquiera durante el primer frame previo al clamp.
-const SPAWN_X_LEFT = 80
-const SPAWN_X_RIGHT = 1200
-const SPAWN_Y_MIN = 440
-const SPAWN_Y_MAX = 700
+// Spawn dentro del rango clampeado por Enemy.update para que nunca exista
+// un enemigo fuera de pantalla, ni siquiera durante el primer frame previo
+// al clamp. +16/-16 en X para dar margen de error en el clamp del body.
+const SPAWN_X_LEFT = WORLD_X_MIN + 16
+const SPAWN_X_RIGHT = WORLD_X_MAX - 16
+const SPAWN_Y_MIN = WORLD_Y_MIN
+const SPAWN_Y_MAX = WORLD_Y_MAX
 const FIRST_SPAWN_DELAY_MS = 300
 const NEXT_WAVE_DELAY_MS = 2000
 

@@ -1,11 +1,16 @@
 import Phaser from 'phaser'
 import { EVENTS } from '../utils/eventBus.js'
+import {
+  ARENA_WIDTH,
+  ARENA_HEIGHT,
+  WORLD_X_MIN as X_MIN,
+  WORLD_X_MAX as X_MAX,
+  WORLD_Y_MIN as Y_MIN,
+  WORLD_Y_MAX as Y_MAX,
+} from '../config/world.js'
 
-export const ARENA_WIDTH = 1280
-export const X_MIN = 64
-export const X_MAX = 1216
-export const Y_MIN = 440
-export const Y_MAX = 700
+// Re-exports kept for consumers that still import bounds from this module.
+export { ARENA_WIDTH, X_MIN, X_MAX, Y_MIN, Y_MAX }
 
 const ARROW_X = 1180
 const ARROW_Y = 380
@@ -31,7 +36,7 @@ export default class ArenaController {
     scene.arenaLocked = false
 
     scene.cameras.main.setScroll(0, 0)
-    scene.cameras.main.setBounds(0, 0, ARENA_WIDTH, 720)
+    scene.cameras.main.setBounds(0, 0, ARENA_WIDTH, ARENA_HEIGHT)
 
     this._onWaveCleared = this._onWaveCleared.bind(this)
     scene.events.on(EVENTS.WAVE_CLEARED, this._onWaveCleared)

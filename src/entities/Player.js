@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import Hitbox from './Hitbox.js'
 import { EVENTS } from '../utils/eventBus.js'
 import { TINT_HURT, PLAYER_PIVOT_X, PLAYER_PIVOT_Y } from '../config/graphics.js'
+import { WORLD_Y_MIN, WORLD_Y_MAX } from '../config/world.js'
 
 export default class Player extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y) {
@@ -48,7 +49,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
     if (!locked) {
       this.x += v.x * 220 * dt
       this.y += v.y * 165 * dt
-      this.y = Phaser.Math.Clamp(this.y, 440, 700)
+      this.y = Phaser.Math.Clamp(this.y, WORLD_Y_MIN, WORLD_Y_MAX)
 
       if (v.x !== 0) {
         this.facing = v.x > 0 ? 1 : -1
@@ -146,7 +147,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
 
     this.x += dx * 20
     this.y += dy * 20
-    this.y = Phaser.Math.Clamp(this.y, 440, 700)
+    this.y = Phaser.Math.Clamp(this.y, WORLD_Y_MIN, WORLD_Y_MAX)
 
     this.state = 'HURT'
     this.iframes = true

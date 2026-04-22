@@ -12,11 +12,13 @@ import {
   ENEMY_BODY_OFFSET_X,
   ENEMY_BODY_OFFSET_Y,
 } from '../config/graphics.js'
+import {
+  WORLD_X_MIN as X_MIN,
+  WORLD_X_MAX as X_MAX,
+  WORLD_Y_MIN as Y_MIN,
+  WORLD_Y_MAX as Y_MAX,
+} from '../config/world.js'
 
-const Y_MIN = 440
-const Y_MAX = 700
-const X_MIN = 64
-const X_MAX = 1216
 const Z_ALIGN_TOLERANCE = 4
 const Z_REALIGN_THRESHOLD = 32
 const HURT_DURATION_MS = 250
