@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 
 export const GAME_CONFIG = {
   type: Phaser.WEBGL,
+  parent: 'game-root',
   width: 1280,
   height: 720,
   backgroundColor: '#1a1a24',
