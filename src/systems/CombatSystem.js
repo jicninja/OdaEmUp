@@ -24,9 +24,18 @@ export default class CombatSystem {
 
     this._playerOverlap = null
     this._hitSfxPlayedThisFrame = false
-    scene.events.on('postupdate', () => {
+    this._onPostUpdate = () => {
       this._hitSfxPlayedThisFrame = false
-    })
+    }
+    scene.events.on('postupdate', this._onPostUpdate)
+    scene.events.once('shutdown', this._destroy, this)
+    scene.events.once('destroy', this._destroy, this)
+  }
+
+  _destroy() {
+    if (!this.scene || !this.scene.events) return
+    this.scene.events.off('postupdate', this._onPostUpdate)
+    this.scene = null
   }
 
   /**

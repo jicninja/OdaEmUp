@@ -56,11 +56,12 @@ export default class GameScene extends Phaser.Scene {
 
     // ARENA_CHANGED → swap parallax arena. ArenaController emits a numeric
     // milestoneId counter (1, 2, 3...); map it to the MILESTONES array.
-    this.events.on(EVENTS.ARENA_CHANGED, ({ milestoneId }) => {
+    this._onArenaChanged = ({ milestoneId }) => {
       const idx = ((milestoneId % MILESTONES.length) + MILESTONES.length) % MILESTONES.length
       const bgKey = MILESTONES[idx].bgKey
-      this.parallax.setArena(bgKey)
-    })
+      this.parallax?.setArena(bgKey)
+    }
+    this.events.on(EVENTS.ARENA_CHANGED, this._onArenaChanged)
 
     // PLAYER_DIED → fade out and transition to GameOverScene.
     this.events.once(EVENTS.PLAYER_DIED, () => {
@@ -76,6 +77,28 @@ export default class GameScene extends Phaser.Scene {
 
     this.waveManager = new WaveManager(this)
     this.waveManager.start()
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this._shutdown, this)
+  }
+
+  _shutdown() {
+    // Los managers que se auto-suscriben a 'shutdown' (ArenaController,
+    // HUD, AudioManager, WaveManager, CombatSystem) ya limpian sus propios
+    // listeners. Acá sólo desenchufamos lo que vive directo en GameScene
+    // (handler de ARENA_CHANGED) y destruimos lo que no hace cleanup solo
+    // (Parallax, PauseOverlay).
+    if (this._onArenaChanged) {
+      this.events.off(EVENTS.ARENA_CHANGED, this._onArenaChanged)
+      this._onArenaChanged = null
+    }
+    if (this.parallax) {
+      this.parallax.destroy()
+      this.parallax = null
+    }
+    if (this.pauseOverlay) {
+      this.pauseOverlay.destroy()
+      this.pauseOverlay = null
+    }
   }
 
   update(time, delta) {
