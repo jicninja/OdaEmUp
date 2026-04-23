@@ -107,7 +107,7 @@ export default class GameOverScene extends Phaser.Scene {
         y: INPUT_Y,
         width: PANEL_WIDTH_PX,
         onConfirm: (name) => {
-          setStoredName(name)
+          if (name !== 'ANON') setStoredName(name)
           this._submitFlow(name)
         },
       })
